@@ -123,13 +123,17 @@ A copy-paste checklist with troubleshooting lives in
 [`docs/DEPLOY_RENDER.md`](../docs/DEPLOY_RENDER.md).
 
 1. Push this repository to GitHub.
-2. Create the Google OAuth client (see below) and note the client ID and secret.
-3. In Render, create a **Blueprint** from `render.yaml`, or a Python web service
-   with:
+2. Create the Render **Blueprint** from `render.yaml`:
    - Build: `pip install -r requirements-web.txt`
    - Start: `uvicorn prototype.app:app --host 0.0.0.0 --port $PORT`
    - Health check: `/api/health`
    - Disk: 1 GB mounted at `/var/data`
+
+   The first deploy can run before Google is configured. Note the final
+   `https://<service>.onrender.com` URL. If `solizac.onrender.com` is already
+   taken, Render assigns a suffix.
+3. Create the Google OAuth client with that exact URL (see below), then add the
+   client ID and secret in Render and redeploy.
 4. Set these environment variables in the Render dashboard:
 
    | Variable | Value |

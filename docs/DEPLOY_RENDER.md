@@ -13,6 +13,10 @@ email, clean per-account workspaces and HTTPS microphone access.
 
 ## 2. Create the Google OAuth client
 
+> If you don't know the final Render URL yet, do section 3 first. You can create
+> the Google client and add the secrets after the first deploy; the app will
+> show `google_not_configured` until then.
+
 1. Open <https://console.cloud.google.com/> and create or select a project.
 2. Go to **APIs & Services → OAuth consent screen**.
    - User type: **External**.
