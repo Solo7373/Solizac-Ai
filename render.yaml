@@ -39,23 +39,22 @@ services:
         sync: false
       - key: SOLIZAC_GEMINI_API_KEY
         sync: false
-      # Email sign-in (the primary account method). Create an app password with
-      # the mail provider, then add these in Render. Port 587 uses STARTTLS;
-      # use 465 with SOLIZAC_SMTP_SSL=1 instead if the provider requires
-      # implicit TLS. Render blocks port 25 on every plan.
-      #
-      # - key: SOLIZAC_SMTP_HOST      # e.g. smtp.gmail.com
-      #   sync: false
-      # - key: SOLIZAC_SMTP_PORT      # 587 (STARTTLS) or 465 (SSL)
-      #   value: "587"
-      # - key: SOLIZAC_SMTP_STARTTLS  # "1" for 587, omit for 465
-      #   value: "1"
-      # - key: SOLIZAC_SMTP_USER      # full mailbox address
-      #   sync: false
-      # - key: SOLIZAC_SMTP_PASSWORD  # app password, never the mailbox password
-      #   sync: false
-      # - key: SOLIZAC_SMTP_FROM      # sender address, usually the same mailbox
-      #   sync: false
+      # Email sign-in (the primary account method). These are prompted for
+      # during the first Blueprint sync. The defaults below are the Gmail
+      # STARTTLS setup; for implicit TLS change the port to 465 and set
+      # SOLIZAC_SMTP_SSL=1 / SOLIZAC_SMTP_STARTTLS=0. Render blocks port 25.
+      - key: SOLIZAC_SMTP_HOST      # e.g. smtp.gmail.com
+        sync: false
+      - key: SOLIZAC_SMTP_PORT      # 587 (STARTTLS) or 465 (SSL)
+        value: "587"
+      - key: SOLIZAC_SMTP_STARTTLS
+        value: "1"
+      - key: SOLIZAC_SMTP_USER      # full mailbox address
+        sync: false
+      - key: SOLIZAC_SMTP_PASSWORD  # app password, never the mailbox password
+        sync: false
+      - key: SOLIZAC_SMTP_FROM      # sender address, usually the same mailbox
+        sync: false
       # Optional. Leave unset on the onrender.com URL; Render supplies
       # RENDER_EXTERNAL_URL automatically. Set it to https://your-domain.com
       # only after a custom domain is attached.

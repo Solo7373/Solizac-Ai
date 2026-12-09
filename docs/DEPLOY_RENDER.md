@@ -54,11 +54,15 @@ be rejected as spoofing.
    - start: `uvicorn prototype.app:app --host 0.0.0.0 --port $PORT`
    - health check: `/api/health`
    - disk: 1 GB at `/var/data`
-3. Let the first deploy finish. Note the exact URL, for example
-   `https://solizac-xxxx.onrender.com`.
-4. Add the SMTP variables from section 2 in **Environment**. Optionally add
-   `SOLIZAC_GEMINI_API_KEY`.
-5. Redeploy. The app is usable as soon as SMTP is set; Google is not required.
+   - plan: Starter (paid; required for the disk and outbound SMTP)
+3. When Render prompts for secret values, enter the SMTP host, mailbox and app
+   password from section 2. Leave `GOOGLE_CLIENT_ID` and
+   `GOOGLE_CLIENT_SECRET` blank unless you are also enabling Google. Leave
+   `SOLIZAC_GEMINI_API_KEY` blank if you want the demo engine for now.
+4. Approve the plan and let the first deploy finish. Note the exact URL, for
+   example `https://solizac-xxxx.onrender.com`.
+5. Open the URL and send yourself a code. If the email does not arrive, check
+   the [common failures](#7-common-failures) section. Google is not required.
 
 ### Manual path
 

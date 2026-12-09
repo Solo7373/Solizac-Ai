@@ -147,10 +147,12 @@ A copy-paste checklist with troubleshooting lives in
    - Health check: `/api/health`
    - Disk: 1 GB mounted at `/var/data`
 
-   The first deploy can run before SMTP or Google is configured. Note the final
+   Render prompts for the SMTP secret values during Blueprint creation. Enter
+   them then, or add them in **Environment** later; email sign-in shows as
+   unavailable until they are set. Note the final
    `https://<service>.onrender.com` URL. If `solizac.onrender.com` is already
    taken, Render assigns a suffix.
-3. Set these environment variables in the Render dashboard:
+3. These are the environment values the app uses:
 
    | Variable | Value |
    | --- | --- |
