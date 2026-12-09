@@ -1,6 +1,6 @@
-"""Seed data for the simulated phone.
+"""Seed data for the demo workspace.
 
-The persona is fictional. Nothing here is read from a real phone, contact list,
+The persona is fictional. Nothing here is read from a real inbox, contact list,
 message store or SACCO system; every record is inserted into the prototype's
 own SQLite file so the consent flow can be demonstrated safely.
 

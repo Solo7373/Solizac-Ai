@@ -3,7 +3,7 @@
   /* Warm stone and muted sage: calm, human, nothing neon. */
   --bg: #edefe8;
   --bg-deep: #dfe4da;
-  --phone: #fbfbf7;
+  --page: #fbfbf7;
   --surface: #ffffff;
   --surface-soft: #f3f5ef;
   --surface-translucent: rgba(251, 251, 247, 0.82);
@@ -39,7 +39,7 @@
   color-scheme: dark;
   --bg: #151a16;
   --bg-deep: #0f130f;
-  --phone: #1b211c;
+  --page: #1b211c;
   --surface: #222923;
   --surface-soft: #262e27;
   --surface-translucent: rgba(27, 33, 28, 0.86);
@@ -66,25 +66,6 @@
   --overlay: rgba(0, 0, 0, 0.62);
   --scroll: #3a453b;
   --shadow: 0 34px 90px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(0, 0, 0, 0.3);
-  --wa-bg: #222923;
-  --wa-bubble: #262e27;
-  --wa-bubble-out: #2b362d;
-  --wa-text: #e7ebe2;
-  --wa-text-soft: #9aa38f;
-  --wa-dot: rgba(255, 255, 255, 0.05);
-  --wa-composer-bg: #262e27;
-  --wa-head: #173f38;
-}
-
-:root {
-  --wa-bg: #ece5dd;
-  --wa-bubble: #ffffff;
-  --wa-bubble-out: #dcf8c6;
-  --wa-text: #303030;
-  --wa-text-soft: #5c5c5c;
-  --wa-dot: rgba(120, 110, 95, 0.22);
-  --wa-composer-bg: #f0f0f0;
-  --wa-head: #075e54;
 }
 
 * { box-sizing: border-box; }
@@ -155,6 +136,8 @@ body { overflow: hidden; }
   border-bottom: 1px solid rgba(210, 193, 171, 0.45);
 }
 .topbar-left { display: flex; align-items: center; gap: 8px; }
+/* Higher specificity than .icon-btn so the desktop topbar hides it. */
+.topbar-left .menu-btn { display: none; }
 .topbar-right { display: flex; align-items: center; gap: 6px; position: relative; margin-left: auto; }
 .statusbar { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin-left: 10px; }
 .engine { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--ink-soft); }
@@ -178,6 +161,17 @@ body { overflow: hidden; }
 }
 .icon-btn:hover { background: var(--bubble); color: var(--ink); }
 .icon-btn:active { transform: translateY(1px); }
+
+.workspace-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  height: 38px; padding: 0 12px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--surface);
+  color: var(--ink-soft); font-size: 11.5px; font-weight: 700;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.workspace-btn:hover { border-color: var(--muted); color: var(--ink); background: var(--surface-soft); }
+.workspace-btn .icon { color: var(--accent); }
+.workspace-btn:active { transform: translateY(1px); }
 
 .theme-icon-dark { display: none; }
 [data-theme="dark"] .theme-icon-light { display: none; }
@@ -216,6 +210,14 @@ body { overflow: hidden; }
 }
 .sidebar { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; scrollbar-width: none; }
 .sidebar::-webkit-scrollbar { display: none; }
+.sidebar-drawer-head { display: none; }
+.sidebar-backdrop {
+  position: fixed; inset: 0; z-index: 55;
+  background: var(--overlay); opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.sidebar-backdrop[hidden] { display: none; }
+.sidebar-backdrop.open { opacity: 1; }
 .side-card {
   background: var(--surface-translucent); border: 1px solid var(--line);
   border-radius: 18px; padding: 16px;
@@ -246,7 +248,7 @@ body { overflow: hidden; }
 
 .main-col {
   display: flex; flex-direction: column; min-width: 0; min-height: 0;
-  background: var(--phone); border: 1px solid var(--line); border-radius: 22px;
+  background: var(--page); border: 1px solid var(--line); border-radius: 22px;
   box-shadow: 0 18px 50px rgba(64, 42, 22, 0.12); overflow: hidden;
 }
 .main-col .chat { padding: 22px 28px 14px; }
@@ -520,13 +522,13 @@ body { overflow: hidden; }
 
 .composer-shell {
   flex: none;
-  background: var(--phone);
+  background: var(--page);
   border-top: 1px solid var(--line);
 }
 .composer {
   display: flex; gap: 8px; align-items: center;
   padding: 4px 12px calc(12px + env(safe-area-inset-bottom));
-  background: var(--phone);
+  background: var(--page);
 }
 .attach-btn { width: 34px; height: 34px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-soft); }
 .attach-btn:hover { background: var(--bubble); color: var(--ink); }
@@ -612,7 +614,7 @@ body { overflow: hidden; }
 .toast {
   position: absolute; left: 50%; bottom: 102px;
   transform: translate(-50%, 10px);
-  background: var(--ink); color: var(--phone);
+  background: var(--ink); color: var(--page);
   border-radius: 999px; padding: 8px 12px;
   font-size: 11.5px; max-width: 82%; text-align: center;
   opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease;
@@ -624,7 +626,7 @@ body { overflow: hidden; }
 
 .sheet {
   position: absolute; inset: 0;
-  background: var(--phone);
+  background: var(--page);
   z-index: 50;
   display: flex; flex-direction: column;
   transform: translateY(102%);
@@ -875,61 +877,85 @@ body { overflow: hidden; }
 }
 .call-consent input { margin-top: 1px; accent-color: var(--accent); flex: none; }
 
-/* ------------------------------------------------------------ whatsapp view */
+/* ---------------------------------------------------------- draft preview */
 
-.wa-overlay {
-  position: absolute; inset: 0; z-index: 70;
-  background: var(--wa-bg); display: flex; flex-direction: column;
-  transform: translateX(102%); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+.draft-overlay {
+  position: fixed; inset: 0; z-index: 70;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px; background: var(--overlay);
+  opacity: 0; visibility: hidden;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
 }
-.wa-overlay.open { transform: translateX(0); }
-.wa-head {
-  background: var(--wa-head); color: #fff; padding: 26px 11px 10px;
-  display: flex; align-items: center; gap: 8px; flex: none;
+.draft-overlay.open { opacity: 1; visibility: visible; }
+.draft-panel {
+  width: min(640px, 92vw); height: min(740px, 86dvh);
+  display: flex; flex-direction: column;
+  background: var(--page); border: 1px solid var(--line);
+  border-radius: 20px; box-shadow: var(--shadow); overflow: hidden;
+  transform: translateY(14px) scale(0.99);
+  transition: transform 0.25s ease;
 }
-.wa-back { border: 0; background: transparent; color: #fff; padding: 2px; }
-.wa-avatar {
-  width: 34px; height: 34px; border-radius: 50%;
-  background: rgba(255,255,255,.18); display: grid; place-items: center;
-  font-size: 12px; font-weight: 800; flex: none;
+.draft-overlay.open .draft-panel { transform: translateY(0) scale(1); }
+.draft-head {
+  flex: none; display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--line);
+  background: var(--surface);
 }
-.wa-meta { flex: 1; min-width: 0; }
-.wa-meta strong { display: block; font-size: 13.5px; font-weight: 600; }
-.wa-meta span { display: block; font-size: 9.5px; color: rgba(255,255,255,.65); }
-.wa-chat {
-  flex: 1; overflow-y: auto; padding: 14px 12px;
-  background-color: var(--wa-bg);
-  background-image: radial-gradient(var(--wa-dot) 1px, transparent 1px);
-  background-size: 18px 18px;
-  display: flex; flex-direction: column; gap: 7px;
+.draft-head h2 { margin: 0; font-size: 20px; letter-spacing: -0.03em; }
+.draft-channel { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+.draft-body {
+  flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px;
+  display: flex; flex-direction: column; gap: 10px;
+  background: var(--surface-soft);
 }
-.wa-bubble {
-  max-width: 82%; padding: 7px 9px; border-radius: 3px 10px 10px 10px;
-  background: var(--wa-bubble); font-size: 12.2px; line-height: 1.4;
-  color: var(--wa-text); box-shadow: 0 1px 1px rgba(0,0,0,.08);
-  align-self: flex-start; white-space: pre-wrap;
+.draft-message {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 13px; padding: 10px 12px; max-width: 86%;
 }
-.wa-bubble.out {
-  align-self: flex-end; background: var(--wa-bubble-out);
-  border-radius: 10px 3px 10px 10px;
+.draft-message-head {
+  display: flex; justify-content: space-between; gap: 12px;
+  font-size: 11px; color: var(--muted);
 }
-.wa-bubble .wa-time { display: block; text-align: right; font-size: 8px; color: var(--wa-text-soft); margin-top: 2px; }
-.wa-empty { text-align: center; color: var(--muted); font-size: 10.5px; padding: 18px 10px; }
-.wa-composer {
-  flex: none; display: flex; gap: 6px; align-items: center;
-  padding: 7px 8px calc(7px + env(safe-area-inset-bottom)); background: var(--wa-composer-bg);
+.draft-message-head strong { color: var(--ink); font-size: 11.5px; }
+.draft-message p {
+  margin: 4px 0 0; font-size: 12px; line-height: 1.45;
+  color: var(--ink-soft); white-space: pre-wrap;
 }
-.wa-input {
-  flex: 1; background: var(--wa-bubble); border-radius: 999px;
-  padding: 9px 12px; font-size: 12px; color: var(--wa-text-soft);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.draft-composer {
+  flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px;
+  align-items: center; padding: 14px 20px 8px;
+  border-top: 1px solid var(--line); background: var(--surface);
 }
-.wa-send {
-  width: 38px; height: 38px; border-radius: 50%; border: 0;
-  background: var(--teal-ink); color: var(--on-accent); display: grid; place-items: center;
-  opacity: 0.45;
+.draft-label {
+  font-size: 9px; text-transform: uppercase; letter-spacing: 0.09em;
+  color: var(--accent); font-weight: 800;
 }
-.wa-note { margin: 0; padding: 0 8px 8px; background: var(--wa-composer-bg); text-align: center; font-size: 8.5px; color: var(--muted); }
+.draft-text {
+  min-width: 0; padding: 9px 11px; border-radius: 10px;
+  background: var(--surface-soft); border: 1px solid var(--line-soft);
+  color: var(--ink-soft); font-size: 12px; line-height: 1.4;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.draft-send {
+  display: inline-flex; align-items: center; gap: 5px; border: 0;
+  border-radius: 9px; padding: 8px 10px; background: var(--bubble);
+  color: var(--muted); font-size: 10px; font-weight: 700; cursor: not-allowed;
+}
+.draft-send .icon { width: 14px; height: 14px; }
+.draft-note {
+  flex: none; margin: 0; padding: 0 20px 14px; background: var(--surface);
+  color: var(--muted); font-size: 9.5px; line-height: 1.4; text-align: center;
+}
+
+@media (max-width: 640px) {
+  .draft-overlay { padding: 0; }
+  .draft-panel { width: 100%; height: 100%; border: 0; border-radius: 0; }
+  .draft-head { padding: 14px 16px; }
+  .draft-body { padding: 12px 14px; }
+  .draft-composer { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 14px 8px; }
+  .draft-label { display: none; }
+  .draft-note { padding: 0 14px 12px; }
+}
 
 
 /* --------------------------------------------------------- web overrides */
@@ -937,7 +963,7 @@ body { overflow: hidden; }
 .toast {
   position: fixed; left: 50%; bottom: 96px;
   transform: translate(-50%, 10px);
-  background: var(--ink); color: var(--phone); border-radius: 999px;
+  background: var(--ink); color: var(--page); border-radius: 999px;
   padding: 8px 12px; font-size: 11.5px; max-width: 82%; text-align: center;
   opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease;
   z-index: 90;
@@ -952,7 +978,7 @@ body { overflow: hidden; }
 }
 .sheet.open { opacity: 1; visibility: visible; }
 .sheet-panel {
-  width: 100%; height: 100%; background: var(--phone);
+  width: 100%; height: 100%; background: var(--page);
   display: flex; flex-direction: column;
   transform: translateY(22px);
   transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -960,7 +986,6 @@ body { overflow: hidden; }
 .sheet.open .sheet-panel { transform: translateY(0); }
 
 .call-overlay { position: fixed; inset: 0; z-index: 70; }
-.wa-overlay { position: fixed; inset: 0; z-index: 70; }
 
 /* ------------------------------------------------------------- responsive */
 
@@ -969,21 +994,35 @@ body { overflow: hidden; }
     width: min(760px, 92vw); height: min(860px, 88dvh);
     border-radius: 22px; box-shadow: var(--shadow); overflow: hidden;
   }
-  .wa-overlay {
-    inset: 6vh auto 6vh 50%; width: min(440px, 94vw);
-    border-radius: 22px; overflow: hidden; box-shadow: var(--shadow);
-    transform: translate(-50%, 110vh);
-  }
-  .wa-overlay.open { transform: translate(-50%, 0); }
-  .wa-head { padding-top: 12px; }
 }
 
 @media (max-width: 900px) {
   .app-shell { padding: 0 12px; }
   .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
-  .sidebar { display: none; }
   .main-col { border: 0; border-radius: 0; box-shadow: none; }
   .statusbar .persona, .statusbar .status-sep, .statusbar #engineLabel { display: none; }
+
+  /* The sidebar leaves the grid and becomes a drawer opened by the menu
+     button. It stays in the DOM so its links keep working everywhere. */
+  .topbar-left .menu-btn { display: grid; }
+  .sidebar {
+    position: fixed; inset: 0 auto 0 0; z-index: 60;
+    width: min(330px, 88vw);
+    padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+    background: var(--page); border-right: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    transform: translateX(-104%); visibility: hidden;
+    transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.28s;
+  }
+  .sidebar.open { transform: translateX(0); visibility: visible; }
+  .sidebar-drawer-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; padding: 0 0 2px; flex: none;
+  }
+  .sidebar-drawer-title {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.11em;
+    color: var(--muted); font-weight: 800;
+  }
 }
 
 @media (max-width: 560px) {
@@ -991,6 +1030,9 @@ body { overflow: hidden; }
   .topbar { min-height: 58px; padding: 6px 10px; }
   .wordmark { font-size: 21px; }
   .lang-btn { padding: 7px 9px; }
+  /* The drawer already offers "Open workspace"; drop the duplicate button
+     so the topbar keeps room for the menu and account controls. */
+  #deviceBtn { display: none; }
   .main-col .chat { padding: 12px 12px 8px; }
   .bubble-wrap { max-width: 88%; }
   .welcome h1 { font-size: 23px; }
@@ -1034,7 +1076,7 @@ body:not(.authed) .app-shell { display: none; }
 
 .auth-card {
   width: min(420px, 100%);
-  background: var(--phone);
+  background: var(--page);
   border: 1px solid var(--line);
   border-radius: 26px;
   box-shadow: var(--shadow);

@@ -53,9 +53,9 @@ SCENARIOS = [
     },
     {
         "id": "whatsapp",
-        "label": "Open WhatsApp",
+        "label": "Draft a message",
         "icon": "chat",
-        "prompt": "Open WhatsApp for Amina.",
+        "prompt": "Open a message draft for Amina.",
     },
     {
         "id": "memory",
@@ -171,7 +171,7 @@ async def bootstrap(
             "name": config.APP_NAME,
             "version": config.VERSION,
             "privacy": (
-                "All messages, contacts and device actions are simulated in this "
+                "All messages, contacts and workspace actions are simulated in this "
                 "app's database. Cloud providers are used only when selected."
             ),
         },

@@ -54,6 +54,11 @@ const trustSheet = $("#trustSheet");
 const deviceSheet = $("#deviceSheet");
 const trustBody = $("#trustBody");
 const deviceBody = $("#deviceBody");
+const sidebar = $("#sidebar");
+const sidebarBackdrop = $("#sidebarBackdrop");
+const menuBtn = $("#menuBtn");
+const sidebarCloseBtn = $("#sidebarCloseBtn");
+const sidebarMedia = window.matchMedia("(max-width: 900px)");
 const langBtn = $("#langBtn");
 const langMenu = $("#langMenu");
 const langLabel = $("#langLabel");
@@ -305,7 +310,7 @@ function micErrorMessage(error) {
     return "Microphone is blocked. Allow it in your browser's site settings, then try again.";
   }
   if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-    return "No microphone was found on this device.";
+    return "No microphone was found in this browser.";
   }
   if (name === "NotReadableError" || name === "TrackStartError") {
     return "The microphone is busy in another app. Close it, then try again.";
@@ -572,7 +577,7 @@ function permissionPrimerHtml() {  if (!state.user) return "";
       <div class="pp-row">
         <div class="pp-copy">
           <strong>Files &amp; photos</strong>
-          <p>The paperclip opens your device's file picker. Nothing is uploaded until you press send, and cloud analysis needs a separate consent tick each time.</p>
+          <p>The paperclip opens your browser's file picker. Nothing is uploaded until you press send, and cloud analysis needs a separate consent tick each time.</p>
         </div>
         <button class="small-btn" type="button" data-dismiss-primer>Got it</button>
       </div>
@@ -596,9 +601,9 @@ function welcomeHtml() {
         : `<span class="welcome-note">${icon("spark")} Demo engine · set SOLIZAC_PROVIDER=gemini or solizac for free-form chat</span>`;
   const intro = state.auth?.demo_mode
     ? `I can check messages, draft replies, set reminders, add notes,
-      call someone, open WhatsApp — or look up simple public facts like “who is the
-      president of Uganda?”. I look those up directly; I just never touch your real
-      private stuff without asking.`
+      start a voice call, prepare a message draft — or look up simple public facts
+      like “who is the president of Uganda?”. I look those up directly; I just
+      never touch your real private stuff without asking.`
     : `I can think with you, remember what you choose, help draft replies, and read a
       document, image or voice note when you ask. Public facts can be looked up with a
       citation, and nothing private leaves your workspace without your consent.`;
@@ -1655,7 +1660,9 @@ async function runUiActions(actions) {
     } else if (action.type === "call") {
       openCall(action);
     } else if (action.type === "whatsapp") {
-      openWhatsApp(action);
+      // Backend name is kept for compatibility; the UI presents a neutral
+      // message-draft panel rather than a phone-app screen.
+      openMessageDraft(action);
     } else if (action.type === "memory_refresh") {
       await refreshMemories();
       if (trustSheet.classList.contains("open")) renderTrust();
@@ -1663,9 +1670,76 @@ async function runUiActions(actions) {
   }
 }
 
+/* --------------------------------------------------------------- sidebar */
+
+// On wide screens the sidebar is a static column. Below 900px it becomes an
+// off-canvas drawer: the menu button opens it, the backdrop or Escape closes
+// it, and inert keeps the hidden links out of the keyboard tab order.
+function sidebarDrawerMode() {
+  return sidebarMedia.matches;
+}
+
+function syncSidebarA11y() {
+  if (sidebarDrawerMode()) {
+    sidebar.setAttribute("role", "dialog");
+    sidebar.setAttribute("aria-modal", "true");
+    if (!sidebar.classList.contains("open")) {
+      sidebar.setAttribute("aria-hidden", "true");
+      sidebar.inert = true;
+    }
+  } else {
+    sidebar.removeAttribute("role");
+    sidebar.removeAttribute("aria-modal");
+    sidebar.removeAttribute("aria-hidden");
+    sidebar.inert = false;
+  }
+}
+
+function openSidebar() {
+  if (!sidebarDrawerMode()) return;
+  sidebar.classList.add("open");
+  sidebar.inert = false;
+  sidebar.removeAttribute("aria-hidden");
+  sidebarBackdrop.hidden = false;
+  requestAnimationFrame(() => sidebarBackdrop.classList.add("open"));
+  menuBtn.setAttribute("aria-expanded", "true");
+  setTimeout(() => sidebarCloseBtn?.focus(), 60);
+}
+
+function closeSidebar({ restoreFocus = true } = {}) {
+  const wasOpen = sidebar.classList.contains("open");
+  sidebar.classList.remove("open");
+  sidebarBackdrop.classList.remove("open");
+  menuBtn.setAttribute("aria-expanded", "false");
+  if (sidebarDrawerMode()) {
+    sidebar.setAttribute("aria-hidden", "true");
+    sidebar.inert = true;
+  }
+  if (wasOpen) {
+    setTimeout(() => {
+      if (!sidebar.classList.contains("open")) sidebarBackdrop.hidden = true;
+    }, 260);
+  } else {
+    sidebarBackdrop.hidden = true;
+  }
+  if (wasOpen && restoreFocus && sidebarDrawerMode()) menuBtn.focus();
+}
+
+function toggleSidebar() {
+  if (sidebar.classList.contains("open")) closeSidebar();
+  else openSidebar();
+}
+
+function onSidebarModeChange() {
+  closeSidebar({ restoreFocus: false });
+  syncSidebarA11y();
+}
+
 /* ---------------------------------------------------------------- sheets */
 
 function openSheet(id) {
+  // A sheet and the drawer both use the viewport; keep them from stacking.
+  closeSidebar({ restoreFocus: false });
   closeSheets();
   langMenu.hidden = true;
   const sheet = document.getElementById(id);
@@ -1810,8 +1884,8 @@ function accessHtml() {
 
   const demoReset = state.auth?.demo_mode
     ? `<div class="trust-footer">
-        <p>Reset returns the simulated phone and the consent history to the seeded demo.
-        It never touches real data.</p>
+        <p>Reset returns the demo workspace and the consent history to the seeded
+        example. It never touches real data.</p>
         <button class="small-btn danger" data-reset-demo>${icon("trash")} Reset demo data</button>
       </div>`
     : "";
@@ -1830,9 +1904,9 @@ function accessHtml() {
       <div class="perm-card">
         <div class="perm-top">
           <span class="perm-name">${icon("paperclip")} Files &amp; photos</span>
-          <span class="perm-state">Device picker</span>
+          <span class="perm-state">File picker</span>
         </div>
-        <p class="perm-note">The paperclip opens your device's file picker. Files are read locally first; nothing goes to a cloud model until you tick its consent box and press send. Files expire after the analysis window.</p>
+        <p class="perm-note">The paperclip opens your browser's file picker. Files are read in your browser first; nothing goes to a cloud model until you tick its consent box and press send. Files expire after the analysis window.</p>
       </div>
     </div>
     <div class="memory-note">${icon("lock")} Access is scoped, time-bounded and revocable. Revoking is immediate.</div>
@@ -1867,7 +1941,7 @@ async function openDevice(tab = "inbox") {
   state.deviceTab = tab;
   syncDeviceTabs();
   openSheet("deviceSheet");
-  deviceBody.innerHTML = `<div class="empty">Opening the simulated phone…</div>`;
+  deviceBody.innerHTML = `<div class="empty">Opening your workspace…</div>`;
   await refreshDevice();
   renderDevice();
 }
@@ -1875,12 +1949,15 @@ async function openDevice(tab = "inbox") {
 function renderDevice() {
   const device = state.device;
   if (!device) {
-    deviceBody.innerHTML = `<div class="empty">No device state available.</div>`;
+    deviceBody.innerHTML = `<div class="empty">No workspace data available.</div>`;
     return;
   }
   const title = $("#deviceTitle");
-  if (title) title.textContent = `${device.persona?.short_name || "Joan"}'s phone`;
-  const banner = `<div class="device-banner">${icon("alert")} Simulation — these are fictional messages, notes and contacts.</div>`;
+  if (title) {
+    const name = device.persona?.short_name || "Your";
+    title.textContent = name === "Your" ? "Your workspace" : `${name}'s workspace`;
+  }
+  const banner = `<div class="device-banner">${icon("alert")} Demo workspace — these messages, notes and contacts are fictional.</div>`;
 
   if (state.deviceTab === "inbox") {
     const items = (device.inbox || []).map((message) => `
@@ -1942,7 +2019,7 @@ function renderDevice() {
         </div>
         <div class="toggle" aria-hidden="true"></div>
       </div>`).join("");
-    deviceBody.innerHTML = banner + (items || `<div class="empty">No alarms set.</div>`);
+    deviceBody.innerHTML = banner + (items || `<div class="empty">No reminders set.</div>`);
     return;
   }
 
@@ -1985,7 +2062,7 @@ function callProviderLabel() {
 }
 
 function resetCallChrome() {
-  if (callPill) callPill.textContent = "Simulated call";
+  if (callPill) callPill.textContent = "Demo call";
   if (callTalkBtn) {
     callTalkBtn.hidden = true;
     callTalkBtn.disabled = false;
@@ -2001,6 +2078,7 @@ function resetCallChrome() {
 }
 
 function openCall(action) {
+  closeSidebar({ restoreFocus: false });
   closeSheets();
   langMenu.hidden = true;
   if (state.recording) cancelRecording();
@@ -2044,7 +2122,7 @@ function openSolizacCall() {
   resetCallChrome();
   if (callPill) callPill.textContent = "Solizac voice";
   $("#callName").textContent = "Solizac";
-  $("#callNumber").textContent = "Voice to voice · on this device";
+  $("#callNumber").textContent = "Voice to voice · in this browser";
   $("#callAvatar").textContent = "S";
   setCallStatus("Connecting…");
   if (callTalkBtn) callTalkBtn.hidden = false;
@@ -2127,35 +2205,38 @@ function endCall() {
   state.callConsentGranted = false;
   resetCallChrome();
   if (micBtn) micBtn.disabled = false;
-  toast(wasSolizac ? "Voice call ended" : "Call ended · simulated");
+  toast(wasSolizac ? "Voice call ended" : "Call ended · demo");
 }
 
-function openWhatsApp(action) {
+function openMessageDraft(action) {
+  closeSidebar({ restoreFocus: false });
   closeSheets();
   langMenu.hidden = true;
-  const overlay = $("#waOverlay");
-  const name = action.name || "WhatsApp";
-  $("#waName").textContent = name;
-  $("#waPhone").textContent = action.phone || "simulated chat";
-  $("#waAvatar").textContent = initials(name);
-  $("#waDraft").textContent = action.body || "Type a message";
+  const overlay = $("#draftOverlay");
+  const name = action.name || "New message";
+  $("#draftName").textContent = name;
+  $("#draftChannel").textContent = action.phone || "Message draft";
+  $("#draftText").textContent = action.body || "No draft text yet.";
 
   const relevant = (state.device?.inbox || [])
     .filter((message) => message.sender === name)
     .slice(-3);
-  const bubbles = relevant.map((message) => `
-    <div class="wa-bubble">${esc(message.body)}
-      <span class="wa-time">${fmtTime(message.received_at)}</span>
+  const context = relevant.map((message) => `
+    <div class="draft-message">
+      <div class="draft-message-head">
+        <strong>${esc(message.sender)}</strong>
+        <span>${fmtTime(message.received_at)}</span>
+      </div>
+      <p>${esc(message.body)}</p>
     </div>`).join("");
-  const note = `<div class="wa-empty">Simulation only. Nothing is sent from this screen.</div>`;
-  $("#waChat").innerHTML = note + (bubbles || `<div class="wa-empty">No messages in this simulated chat yet.</div>`);
+  $("#draftContext").innerHTML = context || `<div class="empty">No recent messages with ${esc(name)}.</div>`;
 
   overlay.classList.add("open");
   overlay.setAttribute("aria-hidden", "false");
 }
 
-function closeWhatsApp() {
-  const overlay = $("#waOverlay");
+function closeMessageDraft() {
+  const overlay = $("#draftOverlay");
   overlay.classList.remove("open");
   overlay.setAttribute("aria-hidden", "true");
 }
@@ -2163,6 +2244,8 @@ function closeWhatsApp() {
 /* ---------------------------------------------------------------- events */
 
 function bindEvents() {
+  sidebarMedia.addEventListener("change", onSidebarModeChange);
+  syncSidebarA11y();
   sendBtn.addEventListener("click", () => sendMessage(input.value));
   if (signOutBtn) signOutBtn.addEventListener("click", signOut);
   if (devSignIn) devSignIn.addEventListener("click", devSignInNow);
@@ -2339,10 +2422,20 @@ function bindEvents() {
   });
 
   $("#trustBtn").addEventListener("click", () => openTrust(state.trustTab));
-  $("#sideTrustBtn")?.addEventListener("click", () => openTrust(state.trustTab));
+  $("#sideTrustBtn")?.addEventListener("click", () => {
+    closeSidebar({ restoreFocus: false });
+    openTrust(state.trustTab);
+  });
+  $("#sideWorkspaceBtn")?.addEventListener("click", () => {
+    closeSidebar({ restoreFocus: false });
+    openDevice(state.deviceTab);
+  });
   $("#deviceBtn").addEventListener("click", () => openDevice(state.deviceTab));
+  menuBtn?.addEventListener("click", toggleSidebar);
+  sidebarCloseBtn?.addEventListener("click", () => closeSidebar());
+  sidebarBackdrop?.addEventListener("click", () => closeSidebar());
   $("#endCallBtn").addEventListener("click", endCall);
-  $("#waBackBtn").addEventListener("click", closeWhatsApp);
+  $("#draftCloseBtn").addEventListener("click", closeMessageDraft);
 
   engineBadge.addEventListener("click", () => {
     toast(state.backend?.detail || "Engine status unavailable.");
@@ -2414,7 +2507,7 @@ function bindEvents() {
     const resetButton = event.target.closest("[data-reset-demo]");
     if (resetButton) {
       const confirmed = window.confirm(
-        "Reset the simulated phone, chat and consent history? This never touches real data."
+        "Reset the demo workspace, chat and consent history? This never touches real data."
       );
       if (!confirmed) return;
       try {
@@ -2436,7 +2529,8 @@ function bindEvents() {
     }
     closeSheets();
     if ($("#callOverlay").classList.contains("open")) endCall();
-    if ($("#waOverlay").classList.contains("open")) closeWhatsApp();
+    if ($("#draftOverlay").classList.contains("open")) closeMessageDraft();
+    if (sidebar.classList.contains("open")) closeSidebar();
   });
 }
 

@@ -186,7 +186,7 @@ class ActionTests(PrototypeCase):
         self.assertEqual(outbox[0]["body"], unique_body)
         self.assertNotIn(unique_body, self.audit_json())
 
-    async def test_call_and_whatsapp_return_ui_actions(self) -> None:
+    async def test_call_and_message_draft_return_ui_actions(self) -> None:
         call = await self.ask("Call Mama.")
         self.assertEqual(call["type"], "permission_required")
         called = await self.decide(call, "once")
@@ -194,9 +194,11 @@ class ActionTests(PrototypeCase):
         self.assertEqual(called["ui"][0]["type"], "call")
         self.assertEqual(orchestrator.device_state(self.session_id)["calls"][0]["name"], "Mama")
 
-        whatsapp = await self.ask("Open WhatsApp for Amina.")
-        self.assertEqual(whatsapp["type"], "permission_required")
-        opened = await self.decide(whatsapp, "once")
+        # The UI now calls this a message draft. The internal action type stays
+        # "whatsapp" so the existing stored consent/scopes contract is stable.
+        draft = await self.ask("Open a message draft for Amina.")
+        self.assertEqual(draft["type"], "permission_required")
+        opened = await self.decide(draft, "once")
         self.assertEqual(opened["type"], "answer")
         self.assertEqual(opened["ui"][0]["type"], "whatsapp")
         self.assertEqual(opened["ui"][0]["name"], "Amina K.")

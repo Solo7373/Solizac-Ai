@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta id="themeColor" name="theme-color" content="#edefe8" />
-  <meta name="description" content="Solizac AI — a local-first assistant you can use in any phone or computer browser." />
+  <meta name="description" content="Solizac AI — a local-first assistant that runs in your web browser." />
   <title>Solizac AI — your day, sorted</title>
   <script>
     (() => {
@@ -32,7 +32,8 @@
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></symbol>
-    <symbol id="i-device" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M12 18h.01"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></symbol>
     <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/></symbol>
@@ -158,8 +159,13 @@
   <div class="app-shell">
     <header class="topbar">
       <div class="topbar-left">
-        <button class="icon-btn" id="deviceBtn" aria-label="Open simulated phone" title="Simulated phone">
-          <svg class="icon"><use href="#i-device"></use></svg>
+        <!-- Small screens reveal this button; the sidebar becomes a drawer. -->
+        <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">
+          <svg class="icon"><use href="#i-menu"></use></svg>
+        </button>
+        <button class="workspace-btn" id="deviceBtn" aria-label="Open workspace" title="Workspace">
+          <svg class="icon icon-sm"><use href="#i-grid"></use></svg>
+          <span class="workspace-btn-label">Workspace</span>
         </button>
         <div class="brand" aria-label="Solizac AI">
           <span class="wordmark">solizac</span><span class="brand-ai">ai</span>
@@ -198,26 +204,36 @@
       </div>
     </header>
 
+    <!-- Backdrop for the small-screen sidebar drawer. -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
     <div class="layout">
-      <aside class="sidebar" aria-label="About Solizac">
+      <aside class="sidebar" id="sidebar" aria-label="About Solizac">
+        <div class="sidebar-drawer-head">
+          <span class="sidebar-drawer-title">Menu</span>
+          <button class="icon-btn" id="sidebarCloseBtn" type="button" aria-label="Close menu">
+            <svg class="icon"><use href="#i-x"></use></svg>
+          </button>
+        </div>
         <section class="side-card">
           <p class="side-kicker">Your assistant</p>
           <h2>Hi, I'm Solizac 👋</h2>
           <p>I chat, remember what you choose, help you think and draft. I can also read a document, image or voice note when you ask — and I ask before anything goes to a cloud model.</p>
-          <span class="side-note">Works on phone and computer browsers.</span>
+          <span class="side-note">Runs in your browser — no install.</span>
         </section>
         <section class="side-card">
           <p class="side-kicker">Trust by design</p>
           <ul class="side-list">
-            <li><svg class="icon icon-sm"><use href="#i-lock"></use></svg> Permission cards before any device action</li>
-            <li><svg class="icon icon-sm"><use href="#i-globe"></use></svg> Only short public questions leave the device</li>
+            <li><svg class="icon icon-sm"><use href="#i-lock"></use></svg> Permission cards before any workspace action</li>
+            <li><svg class="icon icon-sm"><use href="#i-globe"></use></svg> Only short public questions leave your browser</li>
             <li><svg class="icon icon-sm"><use href="#i-shield"></use></svg> Local audit trail, revocable grants</li>
           </ul>
+          <button class="side-link" id="sideWorkspaceBtn">Open workspace <svg class="icon icon-sm"><use href="#i-arrow"></use></svg></button>
           <button class="side-link" id="sideTrustBtn">Open Trust Center <svg class="icon icon-sm"><use href="#i-arrow"></use></svg></button>
         </section>
         <p class="side-footer">
           <svg class="icon icon-sm"><use href="#i-lock"></use></svg>
-          Private to your account · you choose what leaves the device
+          Private to your account · you choose what leaves your browser
         </p>
       </aside>
 
@@ -227,7 +243,7 @@
         <section class="scenario-strip" aria-label="Demo scenarios">
           <div class="scenario-head">
             <span>Try a scenario</span>
-            <span class="scenario-hint">simulated data</span>
+            <span class="scenario-hint">demo data</span>
           </div>
           <div class="scenarios" id="scenarios"></div>
         </section>
@@ -299,15 +315,15 @@
     </div>
   </section>
 
-  <!-- Simulated device -->
+  <!-- Workspace: the web app's saved messages, notes, reminders and contacts. -->
   <section class="sheet" id="deviceSheet" role="dialog" aria-modal="true" aria-labelledby="deviceTitle" aria-hidden="true">
     <div class="sheet-panel">
       <header class="sheet-head">
         <div>
-          <p class="sheet-kicker">Simulated phone · nothing real is accessed</p>
-          <h2 id="deviceTitle">Joan's phone</h2>
+          <p class="sheet-kicker">Your workspace · demo data only</p>
+          <h2 id="deviceTitle">Your workspace</h2>
         </div>
-        <button class="icon-btn sheet-close" data-close="deviceSheet" aria-label="Close simulated phone">
+        <button class="icon-btn sheet-close" data-close="deviceSheet" aria-label="Close workspace">
           <svg class="icon"><use href="#i-x"></use></svg>
         </button>
       </header>
@@ -315,7 +331,7 @@
         <button class="tab active" data-device-tab="inbox" role="tab">Inbox</button>
         <button class="tab" data-device-tab="sent" role="tab">Sent</button>
         <button class="tab" data-device-tab="notes" role="tab">Notes</button>
-        <button class="tab" data-device-tab="alarms" role="tab">Alarms</button>
+        <button class="tab" data-device-tab="alarms" role="tab">Reminders</button>
         <button class="tab" data-device-tab="calendar" role="tab">Calendar</button>
         <button class="tab" data-device-tab="contacts" role="tab">Contacts</button>
       </div>
@@ -323,10 +339,10 @@
     </div>
   </section>
 
-  <!-- Simulated call / Solizac voice call -->
+  <!-- Demo call / Solizac voice call -->
   <section class="call-overlay" id="callOverlay" aria-hidden="true">
     <div class="call-top">
-      <span class="sim-pill" id="callPill">Simulated call</span>
+      <span class="sim-pill" id="callPill">Demo call</span>
     </div>
     <div class="call-avatar" id="callAvatar">M</div>
     <h2 id="callName">Mama</h2>
@@ -348,27 +364,30 @@
     <p class="call-note" id="callNote">No real call is placed.</p>
   </section>
 
-  <!-- Simulated WhatsApp -->
-  <section class="wa-overlay" id="waOverlay" aria-hidden="true">
-    <header class="wa-head">
-      <button class="wa-back" id="waBackBtn" aria-label="Close WhatsApp">
-        <svg class="icon"><use href="#i-x"></use></svg>
-      </button>
-      <div class="wa-avatar" id="waAvatar">A</div>
-      <div class="wa-meta">
-        <strong id="waName">Amina</strong>
-        <span id="waPhone">online</span>
+  <!-- Message draft preview: a web panel, not a messaging-app clone. -->
+  <section class="draft-overlay" id="draftOverlay" role="dialog" aria-modal="true" aria-labelledby="draftName" aria-hidden="true">
+    <div class="draft-panel">
+      <header class="draft-head">
+        <div>
+          <p class="sheet-kicker">Message draft · preview only</p>
+          <h2 id="draftName">Amina</h2>
+          <span class="draft-channel" id="draftChannel">Message draft</span>
+        </div>
+        <button class="icon-btn sheet-close" id="draftCloseBtn" aria-label="Close message draft">
+          <svg class="icon"><use href="#i-x"></use></svg>
+        </button>
+      </header>
+      <div class="draft-body" id="draftContext"></div>
+      <div class="draft-composer">
+        <span class="draft-label">Draft</span>
+        <div class="draft-text" id="draftText">Type a message</div>
+        <button class="draft-send" disabled title="Sending requires a separate permission">
+          <svg class="icon"><use href="#i-send"></use></svg>
+          <span>Send needs permission</span>
+        </button>
       </div>
-      <span class="sim-pill dark">Simulated</span>
-    </header>
-    <div class="wa-chat" id="waChat"></div>
-    <div class="wa-composer">
-      <div class="wa-input" id="waDraft">Type a message</div>
-      <button class="wa-send" disabled title="Sending requires a separate permission">
-        <svg class="icon"><use href="#i-send"></use></svg>
-      </button>
+      <p class="draft-note">Nothing is sent from this preview. Approve a send action in chat when you are ready.</p>
     </div>
-    <p class="wa-note">Draft only. Nothing is sent from this screen.</p>
   </section>
 
   <script src="/static/app.js" defer></script>

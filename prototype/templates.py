@@ -951,14 +951,14 @@ def confirmation(kind: str, data: dict, language: str, title: str | None = None)
     if kind == "whatsapp":
         if not data.get("name") or data.get("name") == "WhatsApp":
             return {
-                "en": "Opening WhatsApp.",
-                "sw": "Ninafungua WhatsApp.",
-                "lg": "Nggula WhatsApp.",
+                "en": "Prepared a message draft.",
+                "sw": "Nimetayarisha rasimu ya ujumbe.",
+                "lg": "Nteekedde ekiwandiiko ky'ubutumwa.",
             }[language]
         return {
-            "en": f"Opening WhatsApp for {name}.",
-            "sw": f"Ninafungua WhatsApp kwa {name}.",
-            "lg": f"Nggula WhatsApp ku {name}.",
+            "en": f"Prepared a message draft for {name}.",
+            "sw": f"Nimetayarisha rasimu ya ujumbe kwa {name}.",
+            "lg": f"Nteekedde ekiwandiiko ky'ubutumwa eri {name}.",
         }[language]
     if kind == "send":
         return {

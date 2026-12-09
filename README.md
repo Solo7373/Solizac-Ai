@@ -19,28 +19,29 @@ touch Luganda yet. Luganda remains a later phase.
 The repository also contains a runnable, local-first assistant prototype built
 around the safety model this project needs: explicit, scoped, revocable consent
 and a metadata-only audit trail. It chats, remembers, drafts replies, and
-performs simulated device actions (messages, calls, WhatsApp, notes, alarms,
-calendar) without reading any real phone, browser or personal data. For simple
-public-facts questions — “Who is the president of Uganda?”, “How old is he?”,
-“Why is the sky blue?”, “What is KFC in full?” — it looks the answer up on
-Wikipedia automatically, follows up on the previous public subject, and cites
-the source. No personal data is sent, and unknown questions get an honest
-“I don't know” rather than an invented answer. Device actions still ask for
-scoped consent.
+performs simulated workspace actions (messages, voice calls, message drafts,
+notes, reminders, calendar) without reading any real inbox, browser or personal
+data. For simple public-facts questions — “Who is the president of Uganda?”,
+“How old is he?”, “Why is the sky blue?”, “What is KFC in full?” — it looks the
+answer up on Wikipedia automatically, follows up on the previous public
+subject, and cites the source. No personal data is sent, and unknown questions
+get an honest “I don't know” rather than an invented answer. Workspace actions
+still ask for scoped consent.
 
 ```text
 run_solizac.cmd
 ```
 
-Then open <http://127.0.0.1:8765>. It is a responsive website — the same URL
-works in phone and computer browsers; the desktop view adds a trust sidebar.
-The demo engine needs no model download and fits on this laptop. Start with
+Then open <http://127.0.0.1:8765>. It is a browser-based website; the desktop
+view adds a trust sidebar, and smaller screens move that sidebar behind a menu
+button that opens it as a drawer. No app install is needed. The demo engine
+needs no model download and fits on this laptop. Start with
 [`prototype/README.md`](prototype/README.md) and the investor walkthrough in
 [`docs/SOLIZAC_DEMO.md`](docs/SOLIZAC_DEMO.md).
 
 The 2.15M-parameter model below remains the long-term R&D track; the prototype
 uses deterministic planning plus curated/local language composition so a live
-demo cannot hallucinate a device action.
+demo cannot hallucinate a workspace action.
 
 ## What the overnight job does
 

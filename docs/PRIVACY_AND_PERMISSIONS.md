@@ -18,7 +18,7 @@ the smallest amount of data needed for the current request.
 ## What the Solizac prototype implements today
 
 The runnable prototype in [`prototype/`](../prototype/README.md) applies the same
-rules to a simulated phone:
+rules to a demo web workspace:
 
 - Capability-scoped permissions (`messages.read`, `messages.send`,
   `calendar.write`, `notes.write`, `phone.call`, `apps.open`, and so on), never
@@ -124,7 +124,7 @@ Rules:
 4. **Revocation is immediate.** A revoked grant cannot be reused by a cached
    request. The assistant must ask again.
 5. **Local first.** Inference should run locally where the hardware allows. If a
-   remote provider is ever used, the user sees exactly what leaves the device.
+   remote provider is ever used, the user sees exactly what leaves the browser.
 6. **Audit, not surveillance.** Log the permission id, capability, timestamp,
    decision and result status, not the private payload itself.
 7. **No training by default.** Device data is never added to training data

@@ -99,7 +99,7 @@ recipient and body in the preview. Say:
 > “Reading and sending are separate permissions. Approving the read did not
 > give it permission to send anything.”
 
-Click **Just this once**. Then open the simulated phone (top-left phone icon) and
+Click **Just this once**. Then open the **Workspace** (top-left button) and
 select the **Sent** tab. The message is there.
 
 ## 3. One approval for a multi-step plan (60 seconds)
@@ -109,18 +109,17 @@ Click **Plan my evening**, or type:
 > Remind me to call Mama at 5pm and add a note to buy milk.
 
 One card lists **two** scopes: calendar write and notes write. Approve once.
-Solizac creates both items and reports both results. Open the phone's
-**Calendar** and **Notes** tabs to show them.
+Solizac creates both items and reports both results. Open the **Workspace**
+panel and select the **Calendar** and **Notes** tabs to show them.
 
-## 4. Device actions are real UI actions (45 seconds)
+## 4. Workspace actions are real UI actions (45 seconds)
 
-- Click **Call Mama** → approve → the call overlay appears and the call is
-  logged in the simulated phone.
-- Click **Open WhatsApp** → approve → WhatsApp opens to Amina's chat in the
-  demo overlay.
+- Click **Call Mama** → approve → the voice-session overlay appears and the
+  call is logged in the demo workspace.
+- Click **Draft a message** → approve → the message-draft panel opens for Amina.
 
 Both actions are simulated, but they go through the same server-side tool
-boundary an Android bridge would later implement.
+boundary a future browser/device bridge would implement.
 
 ## 5. Ask a public fact, then follow up and calculate (60 seconds)
 

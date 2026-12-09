@@ -1,6 +1,6 @@
 """SQLite storage for the prototype.
 
-One file holds the simulated device state, the consent ledger, the audit trail
+One file holds the demo workspace state, the consent ledger, the audit trail
 and chat history. It is deliberately boring: every read and write is explicit,
 so the consent gate can be tested without a framework in the way.
 """
@@ -273,7 +273,7 @@ CREATE TABLE IF NOT EXISTS meta (
 );
 """
 
-# Simulated-device tables. Each row belongs to one account session so two
+# Demo workspace tables. Each row belongs to one account session so two
 # signed-in people can never see each other's inbox, notes or calls.
 DEVICE_TABLES = (
     "contacts",
@@ -436,7 +436,7 @@ def init() -> None:
 
 
 def reset(session_id: str) -> None:
-    """Wipe one account's chat and simulated-device data.
+    """Wipe one account's chat and demo workspace data.
 
     Accounts, sign-in sessions and the shared public web cache are kept. New
     sessions reseed the demo only when demo mode is enabled.

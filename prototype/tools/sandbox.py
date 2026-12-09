@@ -1,9 +1,9 @@
-"""The simulated phone actions.
+"""The demo workspace actions.
 
 These functions write only to the prototype's SQLite database. They never touch
-the real device, a real inbox, a real contact list or WhatsApp. The tool layer
-is intentionally thin so a future Android bridge can implement the same
-interface behind the same consent checks.
+a real inbox, contact list or messaging account. The tool layer is intentionally
+thin so a future browser/device bridge can implement the same interface behind
+the same consent checks.
 """
 from __future__ import annotations
 
@@ -306,7 +306,7 @@ def whatsapp_open(session_id: str, task_id: str, args: dict[str, Any]) -> ToolRe
     return ToolResult(
         "apps.open",
         True,
-        f"Opened WhatsApp{' for ' + target if contact else ''}.",
+        f"Opened a message draft{' for ' + target if contact else ''}.",
         data={"name": target, "phone": contact.get("phone") if contact else None, "body": body},
         ui={
             "type": "whatsapp",

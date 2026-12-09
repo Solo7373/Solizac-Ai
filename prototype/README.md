@@ -1,14 +1,16 @@
 # Solizac AI prototype
 
-A local-first personal assistant website for Joan Namusoke, a fictional
+A browser-based personal assistant website for Joan Namusoke, a fictional
 final-year student and thrift seller in Kampala. Solizac chats, remembers,
-learns rules you teach it, and performs device actions only after an explicit,
+learns rules you teach it, and performs workspace actions only after an explicit,
 scoped permission grant.
 
-It is a real responsive web app: open the same URL in a **phone browser or a
-computer browser**. On desktop it shows a two-column layout with a trust
-sidebar; on a phone it becomes a full-screen chat. There is no phone-shaped
-mockup or bezel — the simulated phone is still available as a dialog.
+It is a real responsive web app: open the same URL on a laptop, desktop or
+phone browser. On desktop it shows a two-column browser workspace with a trust
+sidebar; on smaller screens that sidebar becomes a drawer opened by the menu
+button, and the chat fills the page. The optional **Workspace** panel is a
+normal web panel for demo messages, notes, reminders, calendar and contacts —
+there is no phone mockup, bezel or app install.
 
 The hosted app creates **personal accounts with an emailed six-digit code**.
 Enter an email, receive a code, verify it, then choose the name Solizac greets
@@ -234,7 +236,7 @@ The full investor walkthrough is in
    Approve *Just this once*; the grant is consumed by that one task.
 2. **Reply to Amina** reads one message and offers three drafts. Choosing one
    asks for a second, separate `messages.send` grant. The sent message appears
-   in the simulated phone's **Sent** tab.
+   in the **Workspace** panel's **Sent** tab.
 3. **Plan my evening** combines a calendar reminder and a note under one
    scoped approval.
 4. **Trust Center** shows the audit trail, active grants and stored memories.

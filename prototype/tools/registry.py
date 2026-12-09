@@ -22,7 +22,9 @@ SPECS: dict[str, ToolSpec] = {
     "alarms.create": ToolSpec("alarms.create", "alarms.write", "Set an alarm", sandbox.alarms_create),
     "calendar.create": ToolSpec("calendar.create", "calendar.write", "Add a reminder", sandbox.calendar_create),
     "calendar.list": ToolSpec("calendar.list", "calendar.read", "Read calendar", sandbox.calendar_list),
-    "apps.open": ToolSpec("apps.open", "apps.open", "Open WhatsApp", sandbox.whatsapp_open),
+    "apps.open": ToolSpec(
+        "apps.open", "apps.open", "Prepare a message draft", sandbox.whatsapp_open
+    ),
     "web.lookup": ToolSpec("web.lookup", "web.read", "Look up a public fact", sandbox.web_lookup),
     "calc.calculate": ToolSpec("calc.calculate", "math.calculate", "Calculate", sandbox.calc_calculate),
 }

@@ -1256,6 +1256,33 @@ def _segment_plan(
             ),
         )
 
+    # --- Message draft -----------------------------------------------------
+    # This explicit request must run before the generic draft-a-reply rule:
+    # "open a message draft for Amina" contains both "draft" and a contact, so
+    # the reply rule would otherwise claim it and ask for messages.read.
+    # The UI presents a neutral web draft panel. The tool id stays apps.open
+    # for compatibility with the existing consent/scopes data.
+    draft = re.match(
+        r"^(?:please\s+)?(?:open|prepare|start)\s+(?:a\s+)?message\s+draft"
+        r"(?:\s+(?:with|for|to)\s+(.+))?$",
+        s,
+        re.I,
+    )
+    if draft:
+        name = _clean_target(draft.group(1) or "")
+        contact = _find_contact(name, contacts) if name else None
+        resolved = contact["name"] if contact else name or None
+        calls.append({"tool": "apps.open", "args": {"name": resolved}})
+        return PlanPart(
+            kind="whatsapp",
+            meta={"_calls": calls, "name": resolved, "text": s},
+            reason=(
+                f"You asked me to prepare a message draft for {sentence_name(resolved)}."
+                if resolved
+                else "You asked me to prepare a message draft."
+            ),
+        )
+
     # --- draft a reply -----------------------------------------------------
     if _DRAFT_RE.search(low) and (_DRAFT_TARGET_RE.search(low) or _find_contact(s, contacts)):
         provided = _provided_message(s)
@@ -1302,7 +1329,11 @@ def _segment_plan(
         return PlanPart(
             kind="whatsapp",
             meta={"_calls": calls, "name": resolved, "text": s},
-            reason=f"You asked me to open WhatsApp{' for ' + sentence_name(resolved) if resolved else ''}.",
+            reason=(
+                f"You asked me to prepare a message draft for {sentence_name(resolved)}."
+                if resolved
+                else "You asked me to prepare a message draft."
+            ),
         )
 
     wa2 = re.match(
@@ -1319,7 +1350,7 @@ def _segment_plan(
         return PlanPart(
             kind="whatsapp",
             meta={"_calls": calls, "name": resolved, "body": body, "text": s},
-            reason=f"You asked me to open a WhatsApp chat with {sentence_name(resolved)}.",
+            reason=f"You asked me to prepare a message for {sentence_name(resolved)}.",
         )
 
     # --- simple calculation ------------------------------------------------
