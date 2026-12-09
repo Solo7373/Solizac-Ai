@@ -1,0 +1,32 @@
+{
+  "scenarios": [
+    [
+      {
+        "role": "user",
+        "content": "I'm tired today"
+      },
+      {
+        "role": "assistant",
+        "content": "Vent fast or fix it. What happened?"
+      },
+      {
+        "role": "user",
+        "content": "I skipped the gym for a week because my shift changed"
+      }
+    ],
+    [
+      {
+        "role": "user",
+        "content": "I have a statistics exam tomorrow."
+      },
+      {
+        "role": "assistant",
+        "content": "What topics are you on?"
+      },
+      {
+        "role": "user",
+        "content": "Regression and probability."
+      }
+    ]
+  ]
+}

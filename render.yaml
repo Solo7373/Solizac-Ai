@@ -1,0 +1,50 @@
+# Render blueprint for the hosted Solizac app.
+#
+# The persistent disk is required: SQLite holds accounts, sign-in sessions and
+# chat data. Render's free web tier cannot attach a disk and sleeps after
+# inactivity, so this blueprint uses the Starter plan. Change plan to "free"
+# only for a throwaway preview (all accounts and chats will be lost on deploy).
+services:
+  - type: web
+    name: solizac
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements-web.txt
+    startCommand: uvicorn prototype.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: SOLIZAC_ENV
+        value: production
+      - key: SOLIZAC_PROVIDER
+        value: gemini
+      - key: SOLIZAC_GEMINI_MODEL
+        value: gemini-3.5-flash
+      - key: SOLIZAC_DB
+        value: /var/data/solizac.db
+      - key: SOLIZAC_SEED_DEMO
+        value: "0"
+      - key: SOLIZAC_DEMO_MODE
+        value: "0"
+      - key: SOLIZAC_DEV_LOGIN
+        value: "0"
+      - key: SOLIZAC_WEB
+        value: "1"
+      # Fill these in the Render dashboard. Never commit them.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: SOLIZAC_GEMINI_API_KEY
+        sync: false
+      # Optional. Leave unset on the onrender.com URL; Render supplies
+      # RENDER_EXTERNAL_URL automatically. Set it to https://your-domain.com
+      # only after a custom domain is attached.
+      # - key: SOLIZAC_PUBLIC_URL
+      #   sync: false
+    disk:
+      name: solizac-data
+      mountPath: /var/data
+      sizeGB: 1

@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Generated reports and local run pointers.
+reports/*.md
+reports/LATEST.json
+reports/LATEST.md
+
+# Local launcher state.
+*.pid
+
+# Prototype runtime data (simulated phone, consent ledger, audit trail).
+prototype/data/
+
+# Heavy data is deliberately outside this repository:
+# D:\AI\personal-ai-data

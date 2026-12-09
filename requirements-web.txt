@@ -1,0 +1,9 @@
+# Web-only dependencies for the hosted Solizac app.
+# The training stack in requirements.txt is intentionally excluded so a
+# Render build stays small and fast.
+fastapi==0.165.0
+uvicorn==0.55.0
+httpx==0.29.0
+pydantic==2.14.4
+pypdf==7.2.0
+pillow==13.0.0

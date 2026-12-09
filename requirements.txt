@@ -1,0 +1,17 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+# Language-model R&D pipeline.
+torch==2.15.0+cpu
+numpy==2.5.5
+tokenizers==0.23.3
+pyarrow==26.0.1
+psutil==7.2.2
+
+# Solizac investor prototype (local web app). These are the only packages the
+# demo needs; the training stack above is not required to run it.
+fastapi==0.165.0
+uvicorn==0.55.0
+httpx==0.29.0
+pydantic==2.14.4
+pypdf==7.2.0
+pillow==13.0.0

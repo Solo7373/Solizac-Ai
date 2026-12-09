@@ -1,0 +1,111 @@
+{
+  "project": "personal-ai",
+  "language_scope": "en",
+  "data_root": "D:\\AI\\personal-ai-data",
+  "corpus": {
+    "name": "WikiText-103 (raw, English)",
+    "license": "CC BY-SA 3.0 / GFDL; see upstream dataset card",
+    "source_page": "https://huggingface.co/datasets/Salesforce/wikitext",
+    "train": [
+      {
+        "name": "wikitext-103-raw-v1/train-00000-of-00002.parquet",
+        "url": "https://huggingface.co/datasets/Salesforce/wikitext/resolve/main/wikitext-103-raw-v1/train-00000-of-00002.parquet",
+        "sha256": "74da360f23826045b3e6ac6375411fdb15f003030aa74f2596ed08b857cb9212",
+        "size": 156987808
+      },
+      {
+        "name": "wikitext-103-raw-v1/train-00001-of-00002.parquet",
+        "url": "https://huggingface.co/datasets/Salesforce/wikitext/resolve/main/wikitext-103-raw-v1/train-00001-of-00002.parquet",
+        "sha256": "ba090ac30dbf5461e8dcbdd1a1b8e6f3cf9c2c756d64f0c1220450acd514f720",
+        "size": 157088770
+      }
+    ],
+    "validation": [
+      {
+        "name": "wikitext-103-raw-v1/validation-00000-of-00001.parquet",
+        "url": "https://huggingface.co/datasets/Salesforce/wikitext/resolve/main/wikitext-103-raw-v1/validation-00000-of-00001.parquet",
+        "sha256": "204929b7ff9d6184953f867dedb860e40aa69c078fc1e54b3baaa8fb28511c4c",
+        "size": 657209
+      }
+    ],
+    "download_timeout_minutes": 30
+  },
+  "prepare": {
+    "min_words": 8,
+    "max_chars": 20000,
+    "holdout_every": 500,
+    "near_duplicate_hamming": 3,
+    "keep_versions": 2
+  },
+  "tokenizer": {
+    "vocab_size": 12000,
+    "min_frequency": 2,
+    "sample_bytes": 67108864,
+    "special_tokens": ["<|endoftext|>", "<|pad|>", "<|unk|>"],
+    "eos_token": "<|endoftext|>",
+    "keep_versions": 2
+  },
+  "tokenized": {
+    "max_tokens_per_shard": 25000000,
+    "keep_versions": 2
+  },
+  "model": {
+    "n_layer": 3,
+    "n_head": 4,
+    "n_embd": 128,
+    "block_size": 160,
+    "dropout": 0.1,
+    "bias": true
+  },
+  "training": {
+    "batch_size": 12,
+    "threads": 3,
+    "learning_rate_base": 0.0012,
+    "learning_rate_low": 0.0003,
+    "learning_rate_high": 0.0024,
+    "weight_decay": 0.1,
+    "beta1": 0.9,
+    "beta2": 0.95,
+    "grad_clip": 1.0,
+    "warmup_seconds": 120,
+    "eval_every_seconds": 600,
+    "eval_batches": 24,
+    "eval_batch_size": 8,
+    "checkpoint_every_seconds": 600,
+    "keep_periodic_checkpoints": 5,
+    "keep_best_checkpoints": 3,
+    "sample_prompts": [
+      "The morning sun",
+      "A person should always",
+      "In the small village",
+      "The computer program"
+    ],
+    "sample_tokens": 96,
+    "sample_temperature": 0.8,
+    "sample_top_p": 0.92
+  },
+  "overnight": {
+    "duration_minutes": 210,
+    "finalize_reserve_minutes": 10,
+    "minimum_train_minutes": 12,
+    "base_share": 0.60,
+    "branch_share": 0.18,
+    "branch_minimum_minutes": 45,
+    "branch_run_minimum_minutes": 5
+  },
+  "safety": {
+    "min_free_gb": 3.0,
+    "max_ram_percent": 92,
+    "resource_sample_seconds": 20,
+    "abort_on_battery": true,
+    "minimum_battery_percent": 25,
+    "keep_raw_downloads": true
+  },
+  "privacy": {
+    "training_data": "public English text only",
+    "personal_data_allowed": false,
+    "phone_access": false,
+    "network_access_during_training": false
+  }
+}
+

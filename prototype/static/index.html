@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta id="themeColor" name="theme-color" content="#edefe8" />
+  <meta name="description" content="Solizac AI — a local-first assistant you can use in any phone or computer browser." />
+  <title>Solizac AI — your day, sorted</title>
+  <script>
+    (() => {
+      const saved = localStorage.getItem("solizac.theme");
+      const theme = saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.6a2 2 0 0 1-.5 2.1L8 9.6a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.8.3 1.7.5 2.6.6a2 2 0 0 1 1.7 2Z"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></symbol>
+    <symbol id="i-alarm" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2"/><path d="M5 3 2 6M22 6l-3-3"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z"/></symbol>
+    <symbol id="i-contacts" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 2 1.9 5.8L20 10l-6.1 2.2L12 18l-1.9-5.8L4 10l6.1-2.2Z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></symbol>
+    <symbol id="i-device" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M12 18h.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></symbol>
+    <symbol id="i-voice" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="M21 11-9.5 9.5a4.5 4.5 0 0 1-6.36-6.36L3 13V21h8l8.5-8.5a4.5 4.5 0 0 1-6.36-6.36Z"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h6l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+  </svg>
+
+  <section class="auth-gate" id="authGate" aria-label="Sign in to Solizac">
+    <div class="auth-card">
+      <div class="auth-brand" aria-label="Solizac AI">
+        <span class="wordmark">solizac</span><span class="brand-ai">ai</span>
+      </div>
+      <div class="auth-scene">
+        <div class="auth-avatar" aria-hidden="true">S</div>
+        <div class="auth-copy">
+          <p class="auth-bubble" id="authBubble">Checking your session…</p>
+          <p class="auth-sub" id="authSub">One moment.</p>
+        </div>
+      </div>
+      <div class="auth-actions" id="authActions" hidden>
+        <a class="auth-google" id="googleSignIn" href="/auth/google/start">
+          <svg class="google-mark" viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.7-2.1 5-4.4 6.6v5.5h7.1c4.2-3.8 6.6-9.5 6.6-16.1z"/>
+            <path fill="#34A853" d="M24 46c6 0 11-2 14.6-5.4l-7.1-5.5c-2 1.3-4.5 2.1-7.5 2.1-5.8 0-10.7-3.9-12.4-9.1H4.3v5.7C7.9 41.1 15.3 46 24 46z"/>
+            <path fill="#FBBC05" d="M11.6 28.1c-.5-1.4-.8-2.8-.8-4.3s.3-2.9.8-4.3v-5.7H4.3A22 22 0 0 0 2 23.8c0 3.6.9 6.9 2.3 9.9l7.3-5.6z"/>
+            <path fill="#EA4335" d="M24 9.5c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3C35 2.9 30 1 24 1 15.3 1 7.9 5.9 4.3 13.8l7.3 5.7C13.3 14.3 18.2 9.5 24 9.5z"/>
+          </svg>
+          <span>Continue with Google</span>
+        </a>
+        <button class="auth-dev" id="devSignIn" type="button" hidden>Continue locally (dev)</button>
+      </div>
+      <p class="auth-error" id="authError" role="alert" hidden></p>
+      <p class="auth-fine" id="authFine" hidden>
+        New here? Your account is created the first time you sign in. Google verifies
+        your email, so Solizac never handles a password.
+      </p>
+    </div>
+  </section>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="icon-btn" id="deviceBtn" aria-label="Open simulated phone" title="Simulated phone">
+          <svg class="icon"><use href="#i-device"></use></svg>
+        </button>
+        <div class="brand" aria-label="Solizac AI">
+          <span class="wordmark">solizac</span><span class="brand-ai">ai</span>
+        </div>
+      </div>
+
+      <div class="statusbar">
+        <span class="engine" id="engineBadge" title="Engine status">
+          <span class="dot" id="engineDot"></span>
+          <span id="engineLabel">Demo engine</span>
+        </span>
+        <span class="status-sep">·</span>
+        <span class="persona" id="personaLabel">Joan</span>
+      </div>
+
+      <div class="topbar-right">
+        <button class="icon-btn" id="themeBtn" aria-label="Switch to dark mode" title="Dark mode">
+          <svg class="icon theme-icon-light"><use href="#i-moon"></use></svg>
+          <svg class="icon theme-icon-dark"><use href="#i-sun"></use></svg>
+        </button>
+        <button class="lang-btn" id="langBtn" aria-haspopup="true" aria-expanded="false">
+          <svg class="icon icon-sm"><use href="#i-globe"></use></svg>
+          <span id="langLabel">EN</span>
+        </button>
+        <div class="lang-menu" id="langMenu" hidden>
+          <button data-lang="en"><span>English</span><em>EN</em></button>
+          <button data-lang="sw"><span>Kiswahili</span><em>SW</em></button>
+          <button data-lang="lg"><span>Luganda</span><em>LG · beta</em></button>
+        </div>
+        <button class="icon-btn" id="trustBtn" aria-label="Open trust center" title="Trust center">
+          <svg class="icon"><use href="#i-shield"></use></svg>
+        </button>
+        <button class="icon-btn" id="signOutBtn" aria-label="Sign out" title="Sign out" hidden>
+          <svg class="icon"><use href="#i-logout"></use></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="sidebar" aria-label="About Solizac">
+        <section class="side-card">
+          <p class="side-kicker">Your assistant</p>
+          <h2>Hi, I'm Solizac 👋</h2>
+          <p>I chat, remember what you choose, help you think and draft. I can also read a document, image or voice note when you ask — and I ask before anything goes to a cloud model.</p>
+          <span class="side-note">Works on phone and computer browsers.</span>
+        </section>
+        <section class="side-card">
+          <p class="side-kicker">Trust by design</p>
+          <ul class="side-list">
+            <li><svg class="icon icon-sm"><use href="#i-lock"></use></svg> Permission cards before any device action</li>
+            <li><svg class="icon icon-sm"><use href="#i-globe"></use></svg> Only short public questions leave the device</li>
+            <li><svg class="icon icon-sm"><use href="#i-shield"></use></svg> Local audit trail, revocable grants</li>
+          </ul>
+          <button class="side-link" id="sideTrustBtn">Open Trust Center <svg class="icon icon-sm"><use href="#i-arrow"></use></svg></button>
+        </section>
+        <p class="side-footer">
+          <svg class="icon icon-sm"><use href="#i-lock"></use></svg>
+          Private to your account · you choose what leaves the device
+        </p>
+      </aside>
+
+      <main class="main-col">
+        <div class="chat" id="chat" role="log" aria-live="polite" aria-label="Conversation"></div>
+
+        <section class="scenario-strip" aria-label="Demo scenarios">
+          <div class="scenario-head">
+            <span>Try a scenario</span>
+            <span class="scenario-hint">simulated data</span>
+          </div>
+          <div class="scenarios" id="scenarios"></div>
+        </section>
+
+        <footer class="composer-shell">
+          <div class="mic-banner" id="micBanner" role="alert" hidden>
+            <svg class="icon icon-sm"><use href="#i-mic"></use></svg>
+            <span id="micBannerText">Microphone access is needed for voice.</span>
+            <button type="button" class="mic-retry" id="micRetryBtn">Try again</button>
+            <button type="button" class="mic-dismiss" id="micDismissBtn" aria-label="Dismiss microphone message">×</button>
+          </div>
+          <div class="attach-tray" id="attachTray" hidden>
+            <div class="attach-chip">
+              <span class="attach-icon"><svg class="icon"><use id="attachIconUse" href="#i-file"></use></svg></span>
+              <span class="attach-copy">
+                <strong id="attachName">Document</strong>
+                <em id="attachMeta">Local text only · deleted after analysis window</em>
+              </span>
+              <button class="attach-remove" id="attachRemove" aria-label="Remove attachment">
+                <svg class="icon"><use href="#i-x"></use></svg>
+              </button>
+            </div>
+            <label class="attach-consent" id="attachConsentRow" hidden>
+              <input type="checkbox" id="attachConsent" />
+              <span id="attachConsentText">Send the extracted text to Gemini for analysis. The original file stays on this laptop.</span>
+            </label>
+          </div>
+          <div class="composer">
+            <button class="icon-btn attach-btn" id="attachBtn" type="button" aria-label="Attach a document" title="Attach a document">
+              <svg class="icon"><use href="#i-paperclip"></use></svg>
+            </button>
+            <button class="icon-btn mic-btn" id="micBtn" type="button" aria-label="Record a voice note" title="Record a voice note">
+              <svg class="icon"><use href="#i-mic"></use></svg>
+            </button>
+            <input id="input" type="text" autocomplete="off" placeholder="Ask Solizac anything…" aria-label="Message" />
+            <button class="icon-btn voice-btn" id="voiceCallBtn" type="button" aria-label="Start a voice call with Solizac" title="Voice call with Solizac">
+              <svg class="icon"><use href="#i-voice"></use></svg>
+            </button>
+            <button class="send-btn" id="sendBtn" aria-label="Send message">
+              <svg class="icon"><use href="#i-arrow"></use></svg>
+            </button>
+            <input id="fileInput" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.json,.log,.yaml,.yml,.toml,.ini,.xml,.html,.htm,.pdf,.docx,.png,.jpg,.jpeg,.webp,.gif,.bmp,.mp3,.wav,.m4a,.ogg,.flac,.aac" hidden />
+          </div>
+        </footer>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <!-- Trust center -->
+  <section class="sheet" id="trustSheet" role="dialog" aria-modal="true" aria-labelledby="trustTitle" aria-hidden="true">
+    <div class="sheet-panel">
+      <header class="sheet-head">
+        <div>
+          <p class="sheet-kicker">Transparency</p>
+          <h2 id="trustTitle">Trust Center</h2>
+        </div>
+        <button class="icon-btn sheet-close" data-close="trustSheet" aria-label="Close trust center">
+          <svg class="icon"><use href="#i-x"></use></svg>
+        </button>
+      </header>
+      <div class="tabs" id="trustTabs" role="tablist">
+        <button class="tab active" data-trust-tab="audit" role="tab">Audit</button>
+        <button class="tab" data-trust-tab="access" role="tab">Access</button>
+        <button class="tab" data-trust-tab="memory" role="tab">Memory</button>
+      </div>
+      <div class="sheet-body" id="trustBody"></div>
+    </div>
+  </section>
+
+  <!-- Simulated device -->
+  <section class="sheet" id="deviceSheet" role="dialog" aria-modal="true" aria-labelledby="deviceTitle" aria-hidden="true">
+    <div class="sheet-panel">
+      <header class="sheet-head">
+        <div>
+          <p class="sheet-kicker">Simulated phone · nothing real is accessed</p>
+          <h2 id="deviceTitle">Joan's phone</h2>
+        </div>
+        <button class="icon-btn sheet-close" data-close="deviceSheet" aria-label="Close simulated phone">
+          <svg class="icon"><use href="#i-x"></use></svg>
+        </button>
+      </header>
+      <div class="tabs" id="deviceTabs" role="tablist">
+        <button class="tab active" data-device-tab="inbox" role="tab">Inbox</button>
+        <button class="tab" data-device-tab="sent" role="tab">Sent</button>
+        <button class="tab" data-device-tab="notes" role="tab">Notes</button>
+        <button class="tab" data-device-tab="alarms" role="tab">Alarms</button>
+        <button class="tab" data-device-tab="calendar" role="tab">Calendar</button>
+        <button class="tab" data-device-tab="contacts" role="tab">Contacts</button>
+      </div>
+      <div class="sheet-body" id="deviceBody"></div>
+    </div>
+  </section>
+
+  <!-- Simulated call / Solizac voice call -->
+  <section class="call-overlay" id="callOverlay" aria-hidden="true">
+    <div class="call-top">
+      <span class="sim-pill" id="callPill">Simulated call</span>
+    </div>
+    <div class="call-avatar" id="callAvatar">M</div>
+    <h2 id="callName">Mama</h2>
+    <p id="callStatus" class="call-status">Calling…</p>
+    <p id="callNumber" class="call-number"></p>
+    <p class="call-transcript" id="callTranscript" hidden></p>
+    <label class="call-consent" id="callConsentRow" hidden>
+      <input type="checkbox" id="callConsent" />
+      <span id="callConsentText">Allow Solizac to transcribe this call. Audio is deleted after the analysis window.</span>
+    </label>
+    <div class="call-actions">
+      <button class="call-talk" id="callTalkBtn" type="button" aria-label="Talk" hidden>
+        <svg class="icon"><use href="#i-mic"></use></svg>
+      </button>
+      <button class="call-end" id="endCallBtn" aria-label="End call">
+        <svg class="icon"><use href="#i-phone"></use></svg>
+      </button>
+    </div>
+    <p class="call-note" id="callNote">No real call is placed.</p>
+  </section>
+
+  <!-- Simulated WhatsApp -->
+  <section class="wa-overlay" id="waOverlay" aria-hidden="true">
+    <header class="wa-head">
+      <button class="wa-back" id="waBackBtn" aria-label="Close WhatsApp">
+        <svg class="icon"><use href="#i-x"></use></svg>
+      </button>
+      <div class="wa-avatar" id="waAvatar">A</div>
+      <div class="wa-meta">
+        <strong id="waName">Amina</strong>
+        <span id="waPhone">online</span>
+      </div>
+      <span class="sim-pill dark">Simulated</span>
+    </header>
+    <div class="wa-chat" id="waChat"></div>
+    <div class="wa-composer">
+      <div class="wa-input" id="waDraft">Type a message</div>
+      <button class="wa-send" disabled title="Sending requires a separate permission">
+        <svg class="icon"><use href="#i-send"></use></svg>
+      </button>
+    </div>
+    <p class="wa-note">Draft only. Nothing is sent from this screen.</p>
+  </section>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

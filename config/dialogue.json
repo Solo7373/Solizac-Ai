@@ -1,0 +1,57 @@
+{
+  "project": "personal-ai",
+  "language_scope": "en",
+  "data_root": "D:\\AI\\personal-ai-data",
+  "model": {
+    "n_layer": 3,
+    "n_head": 4,
+    "n_embd": 128,
+    "block_size": 160,
+    "dropout": 0.1,
+    "bias": true
+  },
+  "training": {
+    "batch_size": 12,
+    "threads": 3,
+    "learning_rate_base": 0.00015,
+    "learning_rate_low": 0.00005,
+    "learning_rate_high": 0.0003,
+    "weight_decay": 0.1,
+    "beta1": 0.9,
+    "beta2": 0.95,
+    "grad_clip": 1.0,
+    "warmup_seconds": 20,
+    "eval_every_seconds": 60,
+    "eval_batches": 8,
+    "eval_batch_size": 8,
+    "checkpoint_every_seconds": 60,
+    "keep_periodic_checkpoints": 4,
+    "keep_best_checkpoints": 3,
+    "sample_prompts": [
+      "User: Hi\nAssistant:",
+      "User: How are you?\nAssistant:",
+      "User: I'm tired today\nAssistant:",
+      "User: Who are you?\nAssistant:"
+    ],
+    "sample_tokens": 60,
+    "sample_temperature": 0.7,
+    "sample_top_p": 0.9
+  },
+  "safety": {
+    "min_free_gb": 3.0,
+    "max_ram_percent": 92,
+    "resource_sample_seconds": 20,
+    "abort_on_battery": true,
+    "minimum_battery_percent": 25
+  },
+  "dialogue": {
+    "seed": [
+      "data/dialogue/seed.jsonl"
+    ],
+    "target_dialogue_tokens": 120000,
+    "target_wiki_tokens": 120000,
+    "target_wiki_val_tokens": 0,
+    "val_every": 10,
+    "max_tokens_per_shard": 2000000
+  }
+}
