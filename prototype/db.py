@@ -19,15 +19,24 @@ _DB_PATH: Path = config.DB_PATH
 
 
 SCHEMA = """
+-- One row per person. Email is optional at the schema level because a future
+-- phone-only account will use the same table; at least one verified contact is
+-- required by the application before a session is released.
 CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
-    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    email TEXT UNIQUE COLLATE NOCASE,
+    phone TEXT UNIQUE,
     name TEXT,
     picture TEXT,
+    email_verified INTEGER NOT NULL DEFAULT 0,
+    phone_verified INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     last_seen_at TEXT NOT NULL
 );
 
+-- Links an external identity (Google subject, verified email, future phone) to
+-- one personal account. A person can therefore sign in more than one way
+-- without getting a second workspace.
 CREATE TABLE IF NOT EXISTS user_identities (
     provider TEXT NOT NULL,
     subject TEXT NOT NULL,
@@ -38,6 +47,8 @@ CREATE TABLE IF NOT EXISTS user_identities (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+-- Cookie sessions store only the SHA-256 hash of the bearer token. A database
+-- read therefore cannot be turned straight into a working cookie.
 CREATE TABLE IF NOT EXISTS auth_sessions (
     token_hash TEXT PRIMARY KEY,
     user_id TEXT NOT NULL,
@@ -48,6 +59,7 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+-- Single-use OAuth state plus PKCE verifier. Consumed before the code exchange.
 CREATE TABLE IF NOT EXISTS oauth_states (
     state TEXT PRIMARY KEY,
     verifier TEXT NOT NULL,
@@ -56,6 +68,32 @@ CREATE TABLE IF NOT EXISTS oauth_states (
     expires_at TEXT NOT NULL
 );
 
+-- Email/SMS one-time codes. The plain code is never stored; code_hash is an
+-- HMAC of channel destination and code. attempts caps online guessing and
+-- consumed_at makes each code single-use.
+CREATE TABLE IF NOT EXISTS verification_codes (
+    id TEXT PRIMARY KEY,
+    channel TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    code_hash TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    consumed_at TEXT
+);
+
+-- Short-lived proof that a code was verified, used only for the name step.
+-- Stores a hash, is single-use and expires in ten minutes.
+CREATE TABLE IF NOT EXISTS pending_registrations (
+    token_hash TEXT PRIMARY KEY,
+    channel TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+);
+
+-- One app workspace/transcript per account. user_id is the ownership boundary
+-- checked on every personal route.
 CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
     user_id TEXT,
@@ -282,10 +320,61 @@ def cursor() -> Iterator[sqlite3.Cursor]:
         conn.close()
 
 
+def _rebuild_users_for_verification(conn: sqlite3.Connection) -> None:
+    """Allow email- or phone-based accounts on databases created before OTP.
+
+    SQLite cannot drop the old ``email NOT NULL`` constraint in place, so the
+    table is rebuilt with the same ids. Child tables reference ``users`` by
+    name and continue to point at the replacement table.
+    """
+    conn.execute("PRAGMA foreign_keys = OFF")
+    try:
+        conn.execute("BEGIN")
+        conn.execute(
+            """
+            CREATE TABLE users_new (
+                id TEXT PRIMARY KEY,
+                email TEXT UNIQUE COLLATE NOCASE,
+                phone TEXT UNIQUE,
+                name TEXT,
+                picture TEXT,
+                email_verified INTEGER NOT NULL DEFAULT 0,
+                phone_verified INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                last_seen_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            "INSERT INTO users_new "
+            "(id, email, phone, name, picture, email_verified, phone_verified, "
+            " created_at, last_seen_at) "
+            "SELECT id, email, NULL, name, picture, 1, 0, created_at, last_seen_at "
+            "FROM users"
+        )
+        conn.execute("DROP TABLE users")
+        conn.execute("ALTER TABLE users_new RENAME TO users")
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.execute("PRAGMA foreign_keys = ON")
+    violations = conn.execute("PRAGMA foreign_key_check").fetchall()
+    if violations:
+        raise RuntimeError("User-table migration left broken foreign keys.")
+
+
 def init() -> None:
     conn = connect()
     try:
         conn.executescript(SCHEMA)
+        user_columns = {
+            row["name"]: row
+            for row in conn.execute("PRAGMA table_info(users)").fetchall()
+        }
+        if "phone" not in user_columns or user_columns["email"]["notnull"]:
+            _rebuild_users_for_verification(conn)
         columns = {
             row["name"]
             for row in conn.execute("PRAGMA table_info(attachments)").fetchall()
@@ -332,6 +421,14 @@ def init() -> None:
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_auth_sessions_user "
             "ON auth_sessions(user_id, expires_at)"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_verification_destination "
+            "ON verification_codes(destination, created_at)"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_verification_expiry "
+            "ON verification_codes(expires_at)"
         )
         conn.commit()
     finally:

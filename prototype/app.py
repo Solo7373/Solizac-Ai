@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import attachments, auth, config, consent, db, orchestrator
+from . import attachments, auth, config, consent, db, orchestrator, verification
 from .llm import get_backend
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -45,6 +45,20 @@ class ActionRequest(BaseModel):
 
 class RevokeRequest(BaseModel):
     session_id: str | None = None
+
+
+class EmailStartRequest(BaseModel):
+    email: str
+
+
+class EmailVerifyRequest(BaseModel):
+    email: str
+    code: str
+
+
+class RegisterRequest(BaseModel):
+    registration_token: str
+    name: str = ""
 
 
 def _client_key(request: Request) -> str:
@@ -87,6 +101,7 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         db.init()
         auth.cleanup_auth_sessions()
+        verification.cleanup_expired()
         attachments.cleanup_expired()
         yield
 
@@ -163,23 +178,135 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
             "backend": active,
             "auth": {
                 "google": auth.google_configured(),
+                "email_code": verification.available(),
                 "dev_login": auth.dev_login_enabled(),
             },
             "privacy": "local data; cloud calls only when a hosted provider is selected",
         }
 
     # ---------------------------------------------------------------- auth
+    #
+    # Sign-in is a server-side handshake, never a model decision:
+    #   start  -> store a hashed code and send it
+    #   verify -> compare the code, then either open an existing account or
+    #             issue a short-lived token for the name step
+    #   register -> consume that token and create the personal workspace
+    # The browser never receives another account's identity or a way to set
+    # email_verified itself.
 
     @app.get("/api/auth/status")
     async def auth_status(request: Request):
+        # Safe to call while signed out. It exposes only which sign-in methods
+        # are configured, never whether a particular email has an account.
         user = auth.resolve_auth_session(request.cookies.get(auth.COOKIE_NAME))
         return {
             "authenticated": bool(user),
             "user": auth.public_user(user),
             "google": auth.google_configured(),
+            "email_code": verification.available(),
             "dev_login": auth.dev_login_enabled(),
             "demo_mode": config.DEMO_MODE,
         }
+
+    def _verification_error(exc: verification.VerificationError) -> HTTPException:
+        # Preserve the member-facing wording and Retry-After so the sign-in card
+        # can tell someone exactly how long to wait.
+        headers = {}
+        if exc.retry_after:
+            headers["Retry-After"] = str(exc.retry_after)
+        return HTTPException(
+            status_code=exc.status, detail=str(exc), headers=headers or None
+        )
+
+    @app.post("/auth/email/start")
+    async def email_start(payload: EmailStartRequest, request: Request):
+        # Fail closed before touching email if SMTP is missing. This is what
+        # prevents a production deploy from silently falling back to dev-style
+        # access.
+        if not verification.available():
+            raise HTTPException(
+                status_code=503,
+                detail="Email verification is not configured on this server yet.",
+            )
+        # Per-client limiter sits in front of the per-address cooldown inside
+        # verification.issue_code.
+        if auth.rate_limited(
+            f"email-start:{_client_key(request)}", limit=15, window=600
+        ):
+            raise HTTPException(
+                status_code=429, detail="Too many attempts. Wait a minute, then try again."
+            )
+        try:
+            return await verification.issue_code(payload.email)
+        except verification.VerificationError as exc:
+            raise _verification_error(exc) from exc
+
+    @app.post("/auth/email/verify")
+    async def email_verify(payload: EmailVerifyRequest, request: Request):
+        if auth.rate_limited(
+            f"email-verify:{_client_key(request)}", limit=40, window=600
+        ):
+            raise HTTPException(
+                status_code=429, detail="Too many attempts. Wait a minute, then try again."
+            )
+        try:
+            verified = verification.verify_code(payload.email, payload.code)
+        except verification.VerificationError as exc:
+            raise _verification_error(exc) from exc
+
+        # From here on the address is proven. Existing accounts sign in without
+        # another prompt; new addresses get a name step and a one-use token.
+        email = str(verified["destination"])
+        user = auth.find_user_by_email(email)
+        if user:
+            token, _expires = auth.create_auth_session(
+                user["id"], request.headers.get("user-agent") or ""
+            )
+            response = JSONResponse(
+                {
+                    "ok": True,
+                    "authenticated": True,
+                    "user": auth.public_user(user),
+                }
+            )
+            auth.set_auth_cookie(response, token)
+            return response
+
+        return {
+            "ok": True,
+            "authenticated": False,
+            "needs_name": True,
+            "email": email,
+            "suggested_name": verification.suggest_name(email),
+            "registration_token": verification.create_registration_token(email),
+        }
+
+    @app.post("/auth/register")
+    async def register_email_account(payload: RegisterRequest, request: Request):
+        if auth.rate_limited(
+            f"email-register:{_client_key(request)}", limit=15, window=600
+        ):
+            raise HTTPException(
+                status_code=429, detail="Too many attempts. Wait a minute, then try again."
+            )
+        try:
+            # The email comes from the consumed token, not from the request body,
+            # so a caller cannot register an address it did not verify.
+            email = verification.consume_registration_token(
+                payload.registration_token
+            )
+            user = auth.register_email_user(email, payload.name)
+        except verification.VerificationError as exc:
+            raise _verification_error(exc) from exc
+
+        token, _expires = auth.create_auth_session(
+            user["id"], request.headers.get("user-agent") or ""
+        )
+        response = JSONResponse(
+            {"ok": True, "authenticated": True, "user": auth.public_user(user)}
+        )
+        auth.set_auth_cookie(response, token)
+        return response
 
     @app.get("/auth/google/start")
     async def google_start(request: Request):
@@ -269,6 +396,7 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         data["user"] = auth.public_user(user)
         data["auth"] = {
             "google": auth.google_configured(),
+            "email_code": verification.available(),
             "dev_login": auth.dev_login_enabled(),
             "demo_mode": config.DEMO_MODE,
         }

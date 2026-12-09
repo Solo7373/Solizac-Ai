@@ -1,8 +1,12 @@
-"""Accounts, Google sign-in and HTTP-only sessions.
+"""Accounts, email verification, Google sign-in and HTTP-only sessions.
 
 Authentication is deliberately separate from the language model. The model can
 suggest that someone signs in, but only this module can create a user, bind a
 session cookie or release an account's data.
+
+Personal accounts are normally created after an email one-time code is verified
+(see ``verification.py``). Google is an optional second method. Every account is
+still identified by the verified email, so the same person keeps one workspace.
 """
 from __future__ import annotations
 
@@ -17,7 +21,7 @@ from typing import Any
 
 import httpx
 
-from . import config, consent, db
+from . import config, consent, db, verification
 
 COOKIE_NAME = "solizac_session"
 STATE_TTL_SECONDS = 600
@@ -93,6 +97,13 @@ def upsert_user(
     name: str | None = None,
     picture: str | None = None,
 ) -> dict[str, Any]:
+    """Link a trusted provider identity to one personal account.
+
+    Only server-side OAuth/debug code calls this with a profile that has already
+    been verified. Email-code registration uses ``register_email_user`` instead.
+    A name chosen by the member is preserved when a second sign-in method is
+    linked later; the provider only fills in an empty name.
+    """
     email = (email or "").strip().lower()
     if not email or "@" not in email:
         raise AuthError("The sign-in provider did not return an email address.")
@@ -104,12 +115,15 @@ def upsert_user(
         (provider, subject),
     )
     if identity:
+        # This exact provider account has signed in before. Reuse its workspace
+        # even if the address changed at the provider.
         user = db.fetchone("SELECT * FROM users WHERE id = ?", (identity["user_id"],))
         if user:
+            effective_name = user.get("name") or name
             db.execute(
-                "UPDATE users SET email = ?, name = ?, picture = ?, last_seen_at = ? "
-                "WHERE id = ?",
-                (email, name, picture or "", now, user["id"]),
+                "UPDATE users SET email = ?, name = ?, picture = ?, "
+                "email_verified = 1, last_seen_at = ? WHERE id = ?",
+                (email, effective_name, picture or "", now, user["id"]),
             )
             db.execute(
                 "UPDATE user_identities SET email = ? WHERE provider = ? AND subject = ?",
@@ -121,16 +135,22 @@ def upsert_user(
         "SELECT * FROM users WHERE email = ? COLLATE NOCASE", (email,)
     )
     if existing:
+        # The same verified address already has a personal account. Link the new
+        # provider to it instead of creating a second workspace.
         user_id = existing["id"]
+        effective_name = existing.get("name") or name
         db.execute(
-            "UPDATE users SET name = ?, picture = ?, last_seen_at = ? WHERE id = ?",
-            (name, picture or existing.get("picture") or "", now, user_id),
+            "UPDATE users SET name = ?, picture = ?, email_verified = 1, "
+            "last_seen_at = ? WHERE id = ?",
+            (effective_name, picture or existing.get("picture") or "", now, user_id),
         )
     else:
         user_id = "usr_" + uuid.uuid4().hex[:12]
         db.execute(
-            "INSERT INTO users (id, email, name, picture, created_at, last_seen_at) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO users "
+            "(id, email, phone, name, picture, email_verified, phone_verified, "
+            " created_at, last_seen_at) "
+            "VALUES (?, ?, NULL, ?, ?, 1, 0, ?, ?)",
             (user_id, email, name, picture or "", now, now),
         )
 
@@ -149,8 +169,65 @@ def upsert_user(
     }
 
 
+def find_user_by_email(email: str) -> dict[str, Any] | None:
+    normalized = (email or "").strip().lower()
+    if not normalized:
+        return None
+    return db.fetchone(
+        "SELECT * FROM users WHERE email = ? COLLATE NOCASE", (normalized,)
+    )
+
+
+def register_email_user(email: str, name: str) -> dict[str, Any]:
+    """Create an account only after the email code has been verified.
+
+    The caller passes the destination from a consumed registration token, not a
+    value typed into the browser, so this function cannot be used to claim an
+    address that was never verified.
+    """
+    email = verification.normalize_email(email)
+    name = verification.clean_name(name)
+    existing = find_user_by_email(email)
+    if existing:
+        # A second tab may have finished the same registration. Keep the
+        # original workspace and let the person back in.
+        return existing
+
+    user_id = "usr_" + uuid.uuid4().hex[:12]
+    now = _now_iso()
+    # email_verified is set here only because the caller consumed a token that
+    # verify_code created after a matching code. The browser cannot set it.
+    db.execute(
+        "INSERT INTO users "
+        "(id, email, phone, name, picture, email_verified, phone_verified, "
+        " created_at, last_seen_at) "
+        "VALUES (?, ?, NULL, ?, '', 1, 0, ?, ?)",
+        (user_id, email, name, now, now),
+    )
+    db.execute(
+        "INSERT INTO user_identities "
+        "(provider, subject, user_id, email, created_at) "
+        "VALUES ('email', ?, ?, ?, ?) "
+        "ON CONFLICT(provider, subject) DO UPDATE SET "
+        "user_id = excluded.user_id, email = excluded.email",
+        (email, user_id, email, now),
+    )
+    created = db.fetchone("SELECT * FROM users WHERE id = ?", (user_id,))
+    return created or {
+        "id": user_id,
+        "email": email,
+        "phone": None,
+        "name": name,
+        "picture": "",
+    }
+
+
 def ensure_user_session(user_id: str, language: str | None = None) -> dict[str, Any]:
-    """Return the user's app session, creating one if this is a new account."""
+    """Return the user's app session, creating one if this is a new account.
+
+    One account owns one transcript. Browser-supplied session ids are checked
+    against this owner in ``app._session_id`` before they are accepted.
+    """
     requested = language if language in {"en", "sw", "lg"} else None
     row = db.fetchone(
         "SELECT * FROM sessions WHERE user_id = ? ORDER BY last_seen_at DESC LIMIT 1",
@@ -223,11 +300,18 @@ def resolve_auth_session(token: str | None) -> dict[str, Any] | None:
         "UPDATE auth_sessions SET last_seen_at = ? WHERE token_hash = ?",
         (_now_iso(), token_hash),
     )
+    if not (row.get("email_verified") or row.get("phone_verified")):
+        # A row that was never verified must not release account data, even if
+        # a cookie exists from an older build or a manual insert.
+        return None
     return {
         "id": row["id"],
         "email": row["email"],
+        "phone": row.get("phone") or "",
         "name": row.get("name") or "",
         "picture": row.get("picture") or "",
+        "email_verified": bool(row.get("email_verified")),
+        "phone_verified": bool(row.get("phone_verified")),
     }
 
 
@@ -339,10 +423,13 @@ async def google_exchange(code: str, verifier: str, redirect_uri: str) -> dict[s
 def public_user(user: dict[str, Any] | None) -> dict[str, Any] | None:
     if not user:
         return None
+    name = str(user.get("name") or "").strip()
     return {
         "id": user.get("id"),
-        "email": user.get("email"),
-        "name": user.get("name") or "",
+        "email": user.get("email") or "",
+        "phone": user.get("phone") or "",
+        "name": name,
+        "first_name": name.split()[0] if name else "",
         "picture": user.get("picture") or "",
     }
 

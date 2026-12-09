@@ -60,21 +60,97 @@
         </div>
       </div>
       <div class="auth-actions" id="authActions" hidden>
-        <a class="auth-google" id="googleSignIn" href="/auth/google/start">
-          <svg class="google-mark" viewBox="0 0 48 48" aria-hidden="true">
-            <path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.7-2.1 5-4.4 6.6v5.5h7.1c4.2-3.8 6.6-9.5 6.6-16.1z"/>
-            <path fill="#34A853" d="M24 46c6 0 11-2 14.6-5.4l-7.1-5.5c-2 1.3-4.5 2.1-7.5 2.1-5.8 0-10.7-3.9-12.4-9.1H4.3v5.7C7.9 41.1 15.3 46 24 46z"/>
-            <path fill="#FBBC05" d="M11.6 28.1c-.5-1.4-.8-2.8-.8-4.3s.3-2.9.8-4.3v-5.7H4.3A22 22 0 0 0 2 23.8c0 3.6.9 6.9 2.3 9.9l7.3-5.6z"/>
-            <path fill="#EA4335" d="M24 9.5c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3C35 2.9 30 1 24 1 15.3 1 7.9 5.9 4.3 13.8l7.3 5.7C13.3 14.3 18.2 9.5 24 9.5z"/>
-          </svg>
-          <span>Continue with Google</span>
-        </a>
-        <button class="auth-dev" id="devSignIn" type="button" hidden>Continue locally (dev)</button>
+        <!-- Step 1: the address that will own this personal workspace. -->
+        <form class="auth-form" id="emailForm" novalidate>
+          <label class="auth-label" for="emailInput">Your email</label>
+          <input
+            class="auth-input"
+            id="emailInput"
+            name="email"
+            type="email"
+            autocomplete="email"
+            inputmode="email"
+            placeholder="you@example.com"
+            maxlength="254"
+            required
+          >
+          <button class="auth-primary" id="emailStartBtn" type="submit">
+            Email me a code
+          </button>
+        </form>
+
+        <!-- Step 2: the one-time code proves control of that address. -->
+        <form class="auth-form" id="codeForm" hidden novalidate>
+          <p class="auth-hint">
+            I sent a six-digit code to <strong id="codeTarget"></strong>.
+          </p>
+          <label class="auth-label" for="codeInput">Verification code</label>
+          <input
+            class="auth-input auth-code"
+            id="codeInput"
+            name="code"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            placeholder="123456"
+            required
+          >
+          <p class="auth-debug" id="codeHint" hidden></p>
+          <button class="auth-primary" id="codeVerifyBtn" type="submit">
+            Verify code
+          </button>
+          <button class="auth-link" id="codeResendBtn" type="button">
+            Send another code
+          </button>
+          <button class="auth-link auth-link-quiet" id="codeBackBtn" type="button">
+            Use a different email
+          </button>
+        </form>
+
+        <!-- Step 3: the custom name used for "Hi Solomon," on the dashboard. -->
+        <form class="auth-form" id="nameForm" hidden novalidate>
+          <p class="auth-hint">You're verified. What should I call you?</p>
+          <label class="auth-label" for="nameInput">Your name</label>
+          <input
+            class="auth-input"
+            id="nameInput"
+            name="name"
+            type="text"
+            autocomplete="name"
+            maxlength="80"
+            placeholder="e.g. Solomon"
+            required
+          >
+          <button class="auth-primary" id="nameSubmitBtn" type="submit">
+            Create my account
+          </button>
+          <button class="auth-link auth-link-quiet" id="nameBackBtn" type="button">
+            Start over
+          </button>
+        </form>
+
+        <div class="auth-alt" id="authAlt" hidden>
+          <span class="auth-divider"><span>or</span></span>
+          <a class="auth-google" id="googleSignIn" href="/auth/google/start">
+            <svg class="google-mark" viewBox="0 0 48 48" aria-hidden="true">
+              <path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.7-2.1 5-4.4 6.6v5.5h7.1c4.2-3.8 6.6-9.5 6.6-16.1z"/>
+              <path fill="#34A853" d="M24 46c6 0 11-2 14.6-5.4l-7.1-5.5c-2 1.3-4.5 2.1-7.5 2.1-5.8 0-10.7-3.9-12.4-9.1H4.3v5.7C7.9 41.1 15.3 46 24 46z"/>
+              <path fill="#FBBC05" d="M11.6 28.1c-.5-1.4-.8-2.8-.8-4.3s.3-2.9.8-4.3v-5.7H4.3A22 22 0 0 0 2 23.8c0 3.6.9 6.9 2.3 9.9l7.3-5.6z"/>
+              <path fill="#EA4335" d="M24 9.5c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3C35 2.9 30 1 24 1 15.3 1 7.9 5.9 4.3 13.8l7.3 5.7C13.3 14.3 18.2 9.5 24 9.5z"/>
+            </svg>
+            <span>Continue with Google</span>
+          </a>
+          <button class="auth-dev" id="devSignIn" type="button" hidden>
+            Continue locally (dev)
+          </button>
+        </div>
       </div>
       <p class="auth-error" id="authError" role="alert" hidden></p>
       <p class="auth-fine" id="authFine" hidden>
-        New here? Your account is created the first time you sign in. Google verifies
-        your email, so Solizac never handles a password.
+        No password. Your account is created after a verified sign-in, and every
+        chat stays in your own workspace.
       </p>
     </div>
   </section>

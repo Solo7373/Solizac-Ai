@@ -1364,6 +1364,7 @@ class ApiTests(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.db_path = Path(self._tmp.name) / "solizac-api.db"
+        auth._RATE_BUCKETS.clear()
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
@@ -1503,6 +1504,186 @@ class ApiTests(unittest.TestCase):
                 status = client.get("/api/auth/status").json()
                 self.assertTrue(status["authenticated"])
                 self.assertEqual(status["user"]["email"], "dev@solizac.local")
+
+    def test_email_code_creates_a_verified_personal_account(self) -> None:
+        with (
+            mock.patch.object(config, "OTP_DEBUG", True),
+            mock.patch.object(config, "IS_PRODUCTION", False),
+            mock.patch.object(config, "OTP_RESEND_SECONDS", 0),
+            mock.patch.object(config, "SEED_DEMO", False),
+        ):
+            with TestClient(create_app(self.db_path)) as client:
+                status = client.get("/api/auth/status").json()
+                self.assertTrue(status["email_code"])
+                self.assertFalse(status["authenticated"])
+
+                start = client.post(
+                    "/auth/email/start", json={"email": "Solomon@Example.com"}
+                )
+                self.assertEqual(start.status_code, 200)
+                payload = start.json()
+                self.assertEqual(payload["email"], "solomon@example.com")
+                self.assertEqual(payload["channel"], "email")
+                self.assertNotIn("solomon@example.com", payload["masked"])
+                code = payload["debug_code"]
+                self.assertRegex(code, r"^\d{6}$")
+
+                verified = client.post(
+                    "/auth/email/verify",
+                    json={"email": "solomon@example.com", "code": code},
+                )
+                self.assertEqual(verified.status_code, 200)
+                verified_payload = verified.json()
+                self.assertTrue(verified_payload["needs_name"])
+                self.assertEqual(verified_payload["suggested_name"], "Solomon")
+                token = verified_payload["registration_token"]
+                self.assertFalse(
+                    client.get("/api/auth/status").json()["authenticated"]
+                )
+
+                registered = client.post(
+                    "/auth/register",
+                    json={
+                        "registration_token": token,
+                        "name": "  Solomon   Mukisa ",
+                    },
+                )
+                self.assertEqual(registered.status_code, 200)
+                cookie = registered.headers.get("set-cookie", "").lower()
+                self.assertIn("httponly", cookie)
+                self.assertIn("samesite=lax", cookie)
+
+                status = client.get("/api/auth/status").json()
+                self.assertTrue(status["authenticated"])
+                self.assertEqual(status["user"]["name"], "Solomon Mukisa")
+                self.assertEqual(status["user"]["first_name"], "Solomon")
+                user_id = status["user"]["id"]
+
+                boot = client.get("/api/bootstrap").json()
+                self.assertEqual(boot["user"]["name"], "Solomon Mukisa")
+                self.assertEqual(boot["messages"], [])
+                self.assertEqual(boot["device"]["unread_count"], 0)
+
+                # The same verified address signs straight back in, with no
+                # duplicate account and no second name prompt.
+                logout = client.post("/auth/logout")
+                self.assertEqual(logout.status_code, 200)
+                self.assertFalse(
+                    client.get("/api/auth/status").json()["authenticated"]
+                )
+
+                again = client.post(
+                    "/auth/email/start", json={"email": "solomon@example.com"}
+                )
+                self.assertEqual(again.status_code, 200)
+                second_code = again.json()["debug_code"]
+                second_verify = client.post(
+                    "/auth/email/verify",
+                    json={"email": "solomon@example.com", "code": second_code},
+                )
+                self.assertEqual(second_verify.status_code, 200)
+                self.assertTrue(second_verify.json()["authenticated"])
+                self.assertEqual(second_verify.json()["user"]["id"], user_id)
+                self.assertNotIn("needs_name", second_verify.json())
+
+                users = db.fetchall("SELECT email, email_verified FROM users")
+                self.assertEqual(len(users), 1)
+                self.assertEqual(users[0]["email_verified"], 1)
+
+    def test_email_code_rejects_wrong_expired_and_reused_values(self) -> None:
+        with (
+            mock.patch.object(config, "OTP_DEBUG", True),
+            mock.patch.object(config, "IS_PRODUCTION", False),
+            mock.patch.object(config, "OTP_RESEND_SECONDS", 0),
+            mock.patch.object(config, "OTP_MAX_ATTEMPTS", 4),
+        ):
+            with TestClient(create_app(self.db_path)) as client:
+                start = client.post(
+                    "/auth/email/start", json={"email": "codes@example.com"}
+                )
+                self.assertEqual(start.status_code, 200)
+                code = start.json()["debug_code"]
+                wrong = "000000" if code != "000000" else "111111"
+
+                rejected = client.post(
+                    "/auth/email/verify",
+                    json={"email": "codes@example.com", "code": wrong},
+                )
+                self.assertEqual(rejected.status_code, 400)
+                self.assertIn("match", rejected.json()["detail"].lower())
+
+                accepted = client.post(
+                    "/auth/email/verify",
+                    json={"email": "codes@example.com", "code": code},
+                )
+                self.assertEqual(accepted.status_code, 200)
+                self.assertTrue(accepted.json()["needs_name"])
+
+                reused = client.post(
+                    "/auth/email/verify",
+                    json={"email": "codes@example.com", "code": code},
+                )
+                self.assertEqual(reused.status_code, 400)
+                self.assertIn("no longer valid", reused.json()["detail"].lower())
+
+                expired_start = client.post(
+                    "/auth/email/start", json={"email": "expired@example.com"}
+                )
+                self.assertEqual(expired_start.status_code, 200)
+                expired_code = expired_start.json()["debug_code"]
+                db.execute(
+                    "UPDATE verification_codes SET expires_at = ? "
+                    "WHERE destination = ? AND consumed_at IS NULL",
+                    ("2000-01-01T00:00:00+00:00", "expired@example.com"),
+                )
+                expired = client.post(
+                    "/auth/email/verify",
+                    json={"email": "expired@example.com", "code": expired_code},
+                )
+                self.assertEqual(expired.status_code, 400)
+                self.assertIn("expired", expired.json()["detail"].lower())
+
+                # The name token is single-use as well.
+                register_start = client.post(
+                    "/auth/email/start", json={"email": "once@example.com"}
+                )
+                once_code = register_start.json()["debug_code"]
+                once_verify = client.post(
+                    "/auth/email/verify",
+                    json={"email": "once@example.com", "code": once_code},
+                )
+                token = once_verify.json()["registration_token"]
+                first = client.post(
+                    "/auth/register",
+                    json={"registration_token": token, "name": "Once Only"},
+                )
+                self.assertEqual(first.status_code, 200)
+                second = client.post(
+                    "/auth/register",
+                    json={"registration_token": token, "name": "Once Only"},
+                )
+                self.assertEqual(second.status_code, 400)
+                self.assertIn("expired", second.json()["detail"].lower())
+
+    def test_email_verification_fails_closed_without_smtp(self) -> None:
+        with (
+            mock.patch.object(config, "OTP_DEBUG", False),
+            mock.patch.object(config, "IS_PRODUCTION", True),
+            mock.patch.object(config, "SMTP_HOST", ""),
+            mock.patch.object(config, "SMTP_FROM", ""),
+            mock.patch.object(config, "SMTP_USER", ""),
+            mock.patch.object(config, "SMTP_PASSWORD", ""),
+        ):
+            with TestClient(create_app(self.db_path)) as client:
+                status = client.get("/api/auth/status").json()
+                self.assertFalse(status["email_code"])
+                response = client.post(
+                    "/auth/email/start", json={"email": "person@example.com"}
+                )
+                self.assertEqual(response.status_code, 503)
+                self.assertIn(
+                    "not configured", response.json()["detail"].lower()
+                )
 
     def test_production_hides_api_docs(self) -> None:
         with mock.patch.object(config, "IS_PRODUCTION", True):

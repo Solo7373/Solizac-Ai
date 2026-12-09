@@ -10,10 +10,13 @@ computer browser**. On desktop it shows a two-column layout with a trust
 sidebar; on a phone it becomes a full-screen chat. There is no phone-shaped
 mockup or bezel — the simulated phone is still available as a dialog.
 
-The hosted app uses **Sign in with Google**. The first verified sign-in creates
-the account, sets an HTTP-only session cookie, and starts a clean workspace: no
-Joan demo data, no demo scenarios, no dev login. The local prototype can still
-run the seeded walkthrough with `SOLIZAC_DEV_LOGIN=1`.
+The hosted app creates **personal accounts with an emailed six-digit code**.
+Enter an email, receive a code, verify it, then choose the name Solizac greets
+you with (“Hi Solomon,”). The first verified sign-in creates the account and a
+clean workspace: no Joan demo data, no demo scenarios, no dev login. Google
+sign-in remains available as an optional second method. On a local development
+server, the code is shown on the sign-in card so the flow can be tested before
+SMTP credentials exist; production sends real email and never shows the code.
 
 Simple greetings and small talk work out of the box in English, Swahili and
 Luganda — “hi”, “how are you?”, “thanks”, “tell me a joke”, “who are you?” and
@@ -67,33 +70,46 @@ comfortably on a 4 GB laptop. To open it from a phone on the same Wi-Fi, use the
 computer's local network address instead of `127.0.0.1` (or set
 `SOLIZAC_HOST=0.0.0.0` before launching).
 
-For local sign-in without a Google client, start with:
+For local sign-in, the email-code flow works out of the box in development:
+the six-digit code is shown on the sign-in card and printed in the server
+terminal instead of being emailed. No SMTP account is needed for local testing.
+
+For a one-click local account you can also start with:
 
 ```powershell
 $env:SOLIZAC_DEV_LOGIN = "1"
 D:\AI\venv\Scripts\python.exe -m prototype
 ```
 
-The sign-in card then shows **Continue locally (dev)**. Dev login is ignored
-when `SOLIZAC_ENV=production`.
+The sign-in card then also shows **Continue locally (dev)**. Dev login is
+ignored when `SOLIZAC_ENV=production`.
 
 ## Accounts and sign-in
 
-- **Google OAuth 2.0 Authorization Code + PKCE**, scopes `openid email profile`.
-  Solizac only accepts the verified email Google returns; no password is ever
-  handled by the app.
-- The account is created on the first successful sign-in. A returning user is
-  matched by Google's stable subject id, not by email alone.
+- **Email one-time code** is the primary method. The member enters an email,
+  receives a six-digit code, and proves control of the address by entering it.
+  No password is ever handled by the app.
+- A **new address** gets one more step: choose the display name used for the
+  greeting. A **returning address** signs straight in after the code and keeps
+  the original workspace and name.
+- Codes are stored as HMAC hashes, not plain text. They expire after 10 minutes,
+  are single-use, allow five attempts, and are rate-limited per address and per
+  client. The name step uses a separate single-use token that expires after
+  10 minutes.
+- **Google OAuth 2.0 Authorization Code + PKCE** is optional and uses scopes
+  `openid email profile`. A verified Google address is linked to the same
+  personal account instead of creating a second workspace.
 - The browser receives an opaque session token in an `HttpOnly`, `SameSite=Lax`
   cookie. Only its SHA-256 hash is stored in SQLite. Production cookies are
   `Secure` because the public URL is HTTPS.
-- Every personal API route checks the cookie and the route's session ownership.
-  A browser-supplied `session_id` is accepted only when it belongs to the
+- A stored session is released only for an account with a verified email or
+  phone. Every personal API route also checks the route's session ownership: a
+  browser-supplied `session_id` is accepted only when it belongs to the
   signed-in account. The model cannot create users, sessions or grants.
 - `POST /auth/logout` revokes the stored session and clears the cookie.
-- OAuth `state` values are single-use, expire quickly and are rate-limited.
-- Production starts clean: `SOLIZAC_ENV=production` disables the demo seed, the
-  demo scenarios, dev login and the API docs. Existing demo data is local only.
+- Production starts clean: `SOLIZAC_ENV=production` forces debug codes off,
+  requires real SMTP delivery, and disables the demo seed, demo scenarios,
+  dev login and the API docs. Existing demo data is local only.
 
 ## Browser permissions
 
@@ -115,9 +131,11 @@ scoped grants:
 
 ## Deploy to Render
 
-Requirements: a Render account, a Google Cloud project, and a paid Render web
-service with a persistent disk. The free tier cannot attach a disk, so SQLite
-would be wiped on every deploy or restart.
+Requirements: a Render account, a paid Render web service with a persistent
+disk, and an email account that can send SMTP (for example a Gmail account with
+an app password). The free tier cannot attach a disk, so SQLite would be wiped
+on every deploy or restart. Google Cloud is optional and only needed if you also
+want **Continue with Google**.
 
 A copy-paste checklist with troubleshooting lives in
 [`docs/DEPLOY_RENDER.md`](../docs/DEPLOY_RENDER.md).
@@ -129,12 +147,10 @@ A copy-paste checklist with troubleshooting lives in
    - Health check: `/api/health`
    - Disk: 1 GB mounted at `/var/data`
 
-   The first deploy can run before Google is configured. Note the final
+   The first deploy can run before SMTP or Google is configured. Note the final
    `https://<service>.onrender.com` URL. If `solizac.onrender.com` is already
    taken, Render assigns a suffix.
-3. Create the Google OAuth client with that exact URL (see below), then add the
-   client ID and secret in Render and redeploy.
-4. Set these environment variables in the Render dashboard:
+3. Set these environment variables in the Render dashboard:
 
    | Variable | Value |
    | --- | --- |
@@ -143,19 +159,50 @@ A copy-paste checklist with troubleshooting lives in
    | `SOLIZAC_SEED_DEMO` | `0` |
    | `SOLIZAC_DEMO_MODE` | `0` |
    | `SOLIZAC_DEV_LOGIN` | `0` |
-   | `GOOGLE_CLIENT_ID` | from Google Cloud |
-   | `GOOGLE_CLIENT_SECRET` | from Google Cloud |
+   | `SOLIZAC_SMTP_HOST` | e.g. `smtp.gmail.com` |
+   | `SOLIZAC_SMTP_PORT` | `587` for STARTTLS, `465` for SSL |
+   | `SOLIZAC_SMTP_STARTTLS` | `1` when the port is `587` |
+   | `SOLIZAC_SMTP_SSL` | `1` when the port is `465` |
+   | `SOLIZAC_SMTP_USER` | the full mailbox address |
+   | `SOLIZAC_SMTP_PASSWORD` | the provider's **app password** |
+   | `SOLIZAC_SMTP_FROM` | sender address, usually the same mailbox |
    | `SOLIZAC_GEMINI_API_KEY` | optional; enables free-form chat |
    | `SOLIZAC_PROVIDER` | `gemini` (or `demo`) |
+   | `GOOGLE_CLIENT_ID` | optional; only for Google sign-in |
+   | `GOOGLE_CLIENT_SECRET` | optional; only for Google sign-in |
+
+   Render blocks outbound SMTP on port 25 for every plan, and blocks 465/587 on
+   free services. This blueprint uses the paid Starter instance, so 465 and 587
+   work. Never commit the SMTP password or Google secret.
 
    Do not set `SOLIZAC_PUBLIC_URL` on the `onrender.com` URL. Render supplies
    `RENDER_EXTERNAL_URL` and the app uses it for OAuth redirects. Set it to
    `https://your-domain.com` only after the custom domain is attached.
 
-5. Deploy, open the Render URL, and sign in with Google. The first screen should
-   be the Solizac sign-in card, followed by a clean workspace.
+4. Deploy, open the Render URL, enter your email, and use the code that arrives.
+   The first screen should be the Solizac sign-in card, followed by the name
+   step and a clean “Hi Solomon,” workspace. Returning addresses skip the name
+   step.
 
-### Google Cloud Console
+### Email delivery
+
+The quickest option is Gmail with 2-Step Verification enabled:
+
+1. In your Google Account, open **Security → 2-Step Verification → App
+   passwords** and create one named `Solizac`.
+2. Use `smtp.gmail.com`, port `587`, STARTTLS on, your full Gmail address as
+   `SOLIZAC_SMTP_USER` and the 16-character app password as
+   `SOLIZAC_SMTP_PASSWORD`. Do not use your normal account password.
+3. Set `SOLIZAC_SMTP_FROM` to the same Gmail address.
+
+If delivery fails, the sign-in card says the email could not be sent, and the
+Render logs show the SMTP error. Check the port/TLS pairing first: `465` needs
+`SOLIZAC_SMTP_SSL=1`; `587` needs `SOLIZAC_SMTP_STARTTLS=1`.
+
+### Optional: Google Cloud Console
+
+Email codes are enough to launch. Do this only if you want the extra
+**Continue with Google** button:
 
 1. Create or select a project at <https://console.cloud.google.com/>.
 2. **APIs & Services → OAuth consent screen**: choose *External*, fill the app
@@ -234,7 +281,8 @@ recognized directly; see the demo script for examples.
 | Path | Purpose |
 | --- | --- |
 | `prototype/app.py` | FastAPI routes, static assets, app factory |
-| `prototype/auth.py` | Google OAuth, PKCE/state, accounts, hashed cookie sessions, rate limits |
+| `prototype/auth.py` | Email-code accounts, optional Google OAuth/PKCE, hashed cookie sessions, rate limits |
+| `prototype/verification.py` | Email one-time codes, SMTP delivery, hashed codes, resend limits, registration tokens |
 | `prototype/db.py` | SQLite schema and migrations, including per-account scoping |
 | `prototype/config.py` | Environment-driven runtime configuration |
 | `prototype/orchestrator.py` | Plan → consent → execute → compose flow |
@@ -263,11 +311,23 @@ The tests use a temporary database per test. They never touch
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `SOLIZAC_ENV` | `development` | `production` enables secure hosted defaults: no demo seed, no demo mode, no dev login, secure cookies, docs disabled |
+| `SOLIZAC_ENV` | `development` | `production` enables secure hosted defaults: no demo seed, no demo mode, no dev login, no debug codes, secure cookies, docs disabled |
 | `SOLIZAC_PUBLIC_URL` | Render URL or bind address | Public origin used for OAuth redirects and secure-cookie detection |
 | `RENDER_EXTERNAL_URL` | *(set by Render)* | Fallback public origin on Render |
-| `GOOGLE_CLIENT_ID` | *(unset)* | Google OAuth web client ID |
-| `GOOGLE_CLIENT_SECRET` | *(unset)* | Google OAuth web client secret (server-side only) |
+| `SOLIZAC_SMTP_HOST` | *(unset)* | SMTP server for email codes; unset means email sign-in is disabled |
+| `SOLIZAC_SMTP_PORT` | `587` (or `465` with SSL) | SMTP port; Render allows 465/587 on paid instances |
+| `SOLIZAC_SMTP_STARTTLS` | `1` when not SSL | Upgrade the connection with STARTTLS (port 587) |
+| `SOLIZAC_SMTP_SSL` | `0` | Use implicit TLS (port 465); mutually exclusive with STARTTLS |
+| `SOLIZAC_SMTP_USER` | *(unset)* | SMTP login, usually the full mailbox address |
+| `SOLIZAC_SMTP_PASSWORD` | *(unset)* | SMTP app password; never the mailbox password |
+| `SOLIZAC_SMTP_FROM` | SMTP user | Sender address shown in the verification email |
+| `SOLIZAC_SMTP_TIMEOUT` | `20` | Seconds before an SMTP connection fails |
+| `SOLIZAC_OTP_TTL` | `600` | Verification-code lifetime in seconds |
+| `SOLIZAC_OTP_RESEND` | `45` | Minimum seconds between codes to one address |
+| `SOLIZAC_OTP_ATTEMPTS` | `5` | Wrong guesses before a code is consumed |
+| `SOLIZAC_OTP_DEBUG` | `1` locally, `0` in production | Show the code on the local sign-in card instead of sending mail; forced off in production |
+| `GOOGLE_CLIENT_ID` | *(unset)* | Optional Google OAuth web client ID |
+| `GOOGLE_CLIENT_SECRET` | *(unset)* | Optional Google OAuth web client secret (server-side only) |
 | `SOLIZAC_AUTH_DAYS` | `30` | Sign-in cookie lifetime in days |
 | `SOLIZAC_COOKIE_SECURE` | auto | Force the `Secure` cookie flag (`1`/`0`); defaults to on for HTTPS origins |
 | `SOLIZAC_DEV_LOGIN` | `0` | Local-only passwordless dev login; ignored in production |
@@ -299,10 +359,11 @@ The tests use a temporary database per test. They never touch
 
 With `SOLIZAC_ENV=production` the app expects to sit behind an HTTPS proxy.
 Render terminates TLS, sets `RENDER_EXTERNAL_URL`, and forwards the public
-origin. Cookies are `Secure`, dev login is unavailable, the demo reset endpoint
-returns 404, and `/docs` plus `/openapi.json` are disabled. Keep
-`GOOGLE_CLIENT_SECRET` and `SOLIZAC_GEMINI_API_KEY` in Render's environment
-variables only — never in the repository or chat.
+origin. Cookies are `Secure`, debug codes and dev login are unavailable, the
+demo reset endpoint returns 404, `/docs` and `/openapi.json` are disabled, and
+email sign-in fails closed unless SMTP is configured. Keep
+`SOLIZAC_SMTP_PASSWORD`, `GOOGLE_CLIENT_SECRET` and `SOLIZAC_GEMINI_API_KEY` in
+Render's environment variables only — never in the repository or chat.
 
 `auto` prefers Gemini when a key is configured, then a reachable Ollama model,
 then the demo engine.
@@ -388,12 +449,14 @@ sage and warm stone; no bright orange or neon accents.
   durable, but it is not a horizontally scaled multi-instance database. A later
   phase can move accounts, sessions and chat tables to Postgres without changing
   the API or consent model.
-- A Google account gets one app session/workspace on the hosted app. The session
-  list can grow into a workspace switcher later; today the clean first account
-  is the intended experience.
-- The Google OAuth consent screen can stay in *Testing* for tonight's launch by
-  adding your own account as a test user. Public launch should complete Google's
-  verification for the `email` and `profile` scopes.
+- Each verified email address gets one personal account and one app
+  workspace on the hosted app. Google, when enabled, links to the same account.
+  The session list can grow into a workspace switcher later; today the clean
+  first account is the intended experience.
+- Email delivery depends on the SMTP provider. Gmail app passwords are the
+  quickest option but have daily sending limits; a transactional email service
+  is better for a public launch. The Google OAuth consent screen is optional and
+  can stay in *Testing* by adding your own account as a test user.
 - Swahili is usable for the demo intents; Luganda is a curated beta. Everything
   outside the curated command set falls back to chat.
 - Public facts come from English Wikipedia, not a live news or weather feed.

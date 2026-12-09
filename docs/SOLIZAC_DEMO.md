@@ -4,12 +4,13 @@
 the public-facts demo, no model download. Everything on screen is fictional and
 stored in SQLite.
 
-> **Hosted vs. local:** the public Render app uses Google sign-in and starts every
-> new account with a clean workspace. It does not seed Joan's inbox, notes or
-> devices, and it hides the demo scenario chips. Use this script on the local
-> launcher when you want the seeded device walkthrough. On the hosted URL, the
-> same consent cards still appear for any file, image, voice note or cloud
-> analysis; the Trust Center starts empty and fills as you use it.
+> **Hosted vs. local:** the public Render app creates a personal account from a
+> verified email code and starts every new account with a clean workspace. It
+> does not seed Joan's inbox, notes or devices, and it hides the demo scenario
+> chips. Use this script on the local launcher when you want the seeded device
+> walkthrough. On the hosted URL, the same consent cards still appear for any
+> file, image, voice note or cloud analysis; the Trust Center starts empty and
+> fills as you use it.
 
 The optional **Gemini teacher backend** (`SOLIZAC_BACKEND=gemini` plus
 `SOLIZAC_GEMINI_API_KEY`) makes the free-form chat path call the Gemini teacher
@@ -24,9 +25,10 @@ front; if the model is unavailable the demo composer takes over.
    <http://127.0.0.1:8765> in the browser. The site is responsive: the same URL
    works in a phone browser and a computer browser (on a phone, use the
    computer's LAN address). There is no phone-frame mockup.
-   For a local sign-in without Google, start with `SOLIZAC_DEV_LOGIN=1` and use
-   **Continue locally (dev)**. On the hosted Render URL, use
-   **Continue with Google** instead.
+   For a local sign-in, use the email code shown on the card (development shows
+   it instead of sending mail), or start with `SOLIZAC_DEV_LOGIN=1` and use
+   **Continue locally (dev)**. On the hosted Render URL, enter your email and use
+   the code that arrives.
 3. Open **Trust Center → Audit** once to confirm the trail is live, then close
    it. On a hosted account the Access tab also shows the browser microphone
    state; voice needs HTTPS, so use the Render URL for microphone demos.

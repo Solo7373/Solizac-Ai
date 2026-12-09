@@ -169,6 +169,48 @@ DEMO_MODE = os.environ.get(
     "SOLIZAC_DEMO_MODE", "0" if IS_PRODUCTION else "1"
 ).strip().lower() not in {"0", "false", "off", "no"}
 
+# --- Email verification -------------------------------------------------
+# Accounts are personal and created only after a one-time code is verified.
+# Codes are stored as hashes, expire quickly and are rate-limited. Debug mode
+# is a local-only convenience: it returns the code in the API response and
+# never sends mail. It is forcibly disabled in production.
+def _env_flag(name: str, default: str = "0") -> bool:
+    return os.environ.get(name, default).strip().lower() in {"1", "true", "on", "yes"}
+
+
+# How long a code stays valid, how long before another can be requested, and
+# how many wrong guesses consume the code. The defaults are tuned for email.
+OTP_TTL_SECONDS = max(60, int(os.environ.get("SOLIZAC_OTP_TTL", "600")))
+OTP_RESEND_SECONDS = max(10, int(os.environ.get("SOLIZAC_OTP_RESEND", "45")))
+OTP_MAX_ATTEMPTS = max(1, int(os.environ.get("SOLIZAC_OTP_ATTEMPTS", "5")))
+
+# Local development shows the code on the sign-in card instead of sending mail,
+# so the full verification flow can be tested before SMTP credentials exist.
+# Production always forces this off, even if the variable is set by mistake.
+OTP_DEBUG = _env_flag("SOLIZAC_OTP_DEBUG", "0" if IS_PRODUCTION else "1") and not IS_PRODUCTION
+
+# SMTP delivery. Leave unset to fail closed with "email verification is not
+# configured". On Render, use port 465 with SMTP_SSL=1 or port 587 with
+# SMTP_STARTTLS=1; port 25 is blocked on every plan and free services cannot
+# reach 465/587 at all. The paid Starter plan in render.yaml is required.
+SMTP_HOST = (os.environ.get("SOLIZAC_SMTP_HOST") or "").strip()
+SMTP_SSL = _env_flag("SOLIZAC_SMTP_SSL")
+SMTP_PORT = int(
+    os.environ.get("SOLIZAC_SMTP_PORT") or ("465" if SMTP_SSL else "587")
+)
+SMTP_USER = (os.environ.get("SOLIZAC_SMTP_USER") or "").strip()
+SMTP_PASSWORD = os.environ.get("SOLIZAC_SMTP_PASSWORD") or ""
+# Sender address shown in the email. Falls back to the SMTP username, which is
+# what Gmail-style providers usually require.
+SMTP_FROM = (
+    os.environ.get("SOLIZAC_SMTP_FROM") or SMTP_USER or ""
+).strip()
+# STARTTLS and implicit TLS are mutually exclusive; never enable both.
+SMTP_STARTTLS = _env_flag(
+    "SOLIZAC_SMTP_STARTTLS", "0" if SMTP_SSL else "1"
+) and not SMTP_SSL
+SMTP_TIMEOUT_SECONDS = float(os.environ.get("SOLIZAC_SMTP_TIMEOUT", "20"))
+
 LANGUAGES = [
     {"code": "en", "label": "English", "native": "English"},
     {"code": "sw", "label": "Swahili", "native": "Kiswahili"},

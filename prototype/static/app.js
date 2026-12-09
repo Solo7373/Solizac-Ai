@@ -21,6 +21,10 @@ const state = {
   attachmentMeta: null,
   persona: null,
   user: null,
+  authStatus: null,
+  pendingEmail: null,
+  registrationToken: null,
+  resendTimer: null,
   grants: [],
   audit: [],
   busy: false,
@@ -81,6 +85,21 @@ const authGate = $("#authGate");
 const authBubble = $("#authBubble");
 const authSub = $("#authSub");
 const authActions = $("#authActions");
+const authAlt = $("#authAlt");
+const emailForm = $("#emailForm");
+const emailInput = $("#emailInput");
+const emailStartBtn = $("#emailStartBtn");
+const codeForm = $("#codeForm");
+const codeInput = $("#codeInput");
+const codeTarget = $("#codeTarget");
+const codeHint = $("#codeHint");
+const codeVerifyBtn = $("#codeVerifyBtn");
+const codeResendBtn = $("#codeResendBtn");
+const codeBackBtn = $("#codeBackBtn");
+const nameForm = $("#nameForm");
+const nameInput = $("#nameInput");
+const nameSubmitBtn = $("#nameSubmitBtn");
+const nameBackBtn = $("#nameBackBtn");
 const googleSignIn = $("#googleSignIn");
 const devSignIn = $("#devSignIn");
 const authError = $("#authError");
@@ -562,7 +581,12 @@ function permissionPrimerHtml() {  if (!state.user) return "";
 }
 
 function welcomeHtml() {
-  const name = state.persona?.short_name || state.persona?.name?.split(" ")[0] || "there";
+  const name =
+    state.user?.first_name ||
+    state.user?.name?.split(" ")[0] ||
+    state.persona?.short_name ||
+    state.persona?.name?.split(" ")[0] ||
+    "there";
   const engineNote = state.backend?.name === "ollama"
     ? `<span class="welcome-note">${icon("check")} Local model connected</span>`
     : state.backend?.name === "gemini"
@@ -577,11 +601,11 @@ function welcomeHtml() {
       private stuff without asking.`
     : `I can think with you, remember what you choose, help draft replies, and read a
       document, image or voice note when you ask. Public facts can be looked up with a
-      citation, and nothing private leaves this device without your consent.`;
+      citation, and nothing private leaves your workspace without your consent.`;
   return `
     <div class="welcome">
       <p class="welcome-eyebrow">Local-first · permissioned</p>
-      <h1>Hi ${esc(name)} 👋</h1>
+      <h1>Hi ${esc(name)},</h1>
       <p>${intro}</p>
       ${engineNote}
     </div>
@@ -965,6 +989,13 @@ async function toggleMic() {
 
 /* -------------------------------------------------------------- accounts */
 
+/*
+ * The sign-in card mirrors the server handshake: email -> code -> name.
+ * The browser only remembers the pending address and the short-lived
+ * registration token in memory. It never sets a verified flag, user id or
+ * cookie itself; those come back from the server after the code matches.
+ */
+
 const AUTH_ERRORS = {
   google_not_configured:
     "Google sign-in isn't configured on this server yet. Add the Google OAuth client ID and secret, then try again.",
@@ -990,6 +1021,33 @@ function setAuthErrorText(message) {
   authError.hidden = false;
 }
 
+function clearAuthError() {
+  authError.textContent = "";
+  authError.hidden = true;
+}
+
+async function postAuth(path, body) {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    let detail = payload.detail;
+    if (Array.isArray(detail)) {
+      detail = detail.map((item) => item.msg || "That value isn't valid.").join(" ");
+    }
+    const error = new Error(detail || `Request failed (${response.status}).`);
+    error.status = response.status;
+    throw error;
+  }
+  return payload;
+}
+
 async function authStatus() {
   const response = await fetch("/api/auth/status", {
     headers: { Accept: "application/json" },
@@ -998,23 +1056,71 @@ async function authStatus() {
   return response.json();
 }
 
+function authStep(step) {
+  // One visible panel at a time. "email" may legitimately show no form when
+  // SMTP is missing; renderAuthGate explains that and offers Google/dev.
+  emailForm.hidden = step !== "email" || !state.authStatus?.email_code;
+  codeForm.hidden = step !== "code";
+  nameForm.hidden = step !== "name";
+  const alternatives = !!(state.authStatus?.google || state.authStatus?.dev_login);
+  authAlt.hidden = step !== "email" || !alternatives;
+  clearAuthError();
+}
+
+function stopResendCountdown() {
+  if (state.resendTimer) {
+    clearInterval(state.resendTimer);
+    state.resendTimer = null;
+  }
+  if (codeResendBtn) {
+    codeResendBtn.disabled = false;
+    codeResendBtn.textContent = "Send another code";
+  }
+}
+
+function resetAuthFlow({ focus = true } = {}) {
+  state.pendingEmail = null;
+  state.registrationToken = null;
+  stopResendCountdown();
+  if (codeInput) codeInput.value = "";
+  if (codeHint) {
+    codeHint.textContent = "";
+    codeHint.hidden = true;
+  }
+  if (nameInput) nameInput.value = "";
+  authStep("email");
+  if (focus && emailInput) emailInput.focus();
+}
+
 function renderAuthGate(status) {
+  state.authStatus = status;
   document.body.classList.remove("authed");
   authGate.hidden = false;
-  authBubble.textContent = "Sign in with Google?";
-  authSub.textContent =
-    "One tap. Your Google account is already verified, so there is no password to remember.";
-  authFine.hidden = false;
   authActions.hidden = false;
+  authFine.hidden = false;
   googleSignIn.hidden = !status.google;
   devSignIn.hidden = !status.dev_login;
   signOutBtn.hidden = true;
-  if (!status.google && !status.dev_login) {
+  resetAuthFlow({ focus: false });
+
+  const emailReady = !!status.email_code;
+  const anyMethod = emailReady || status.google || status.dev_login;
+  authActions.hidden = !anyMethod;
+  authBubble.textContent = "Welcome to Solizac.";
+  authSub.textContent = emailReady
+    ? "No password. Tell me your email and I'll send a six-digit code."
+    : "Use one of the verified sign-in methods below.";
+  authFine.hidden = !anyMethod;
+
+  if (!anyMethod) {
+    authBubble.textContent = "Sign in is not set up yet";
+    authSub.textContent = "The owner needs to add email or Google credentials.";
     setAuthErrorText(
-      "Sign-in is not configured on this server yet. The site owner needs to add the Google OAuth keys."
+      "Sign-in is not configured on this server yet. Add SMTP settings or Google OAuth keys."
     );
-  } else {
-    authError.hidden = true;
+  } else if (!emailReady) {
+    authSub.textContent =
+      "Email codes aren't configured on this server yet. Use Google, or ask the owner to add SMTP settings.";
   }
 }
 
@@ -1039,9 +1145,165 @@ function handleUnauthorized() {
 
 function hideAuthGate() {
   authGate.hidden = true;
-  authError.hidden = true;
+  clearAuthError();
   document.body.classList.add("authed");
   if (signOutBtn) signOutBtn.hidden = false;
+}
+
+function startResendCountdown(seconds) {
+  if (!codeResendBtn) return;
+  let left = Math.max(0, Math.ceil(Number(seconds) || 0));
+  if (state.resendTimer) clearInterval(state.resendTimer);
+  state.resendTimer = null;
+  codeResendBtn.disabled = left > 0;
+  codeResendBtn.textContent =
+    left > 0 ? `Send another code (${left}s)` : "Send another code";
+  if (left <= 0) return;
+  state.resendTimer = setInterval(() => {
+    left -= 1;
+    if (left <= 0) {
+      clearInterval(state.resendTimer);
+      state.resendTimer = null;
+      codeResendBtn.disabled = false;
+      codeResendBtn.textContent = "Send another code";
+      return;
+    }
+    codeResendBtn.textContent = `Send another code (${left}s)`;
+  }, 1000);
+}
+
+async function requestEmailCode(email) {
+  // Step 1. The server throttles by address and returns a masked destination
+  // plus a countdown. In local debug mode it also returns the code so the flow
+  // can be tested without a mailbox; that field is never present in production.
+  emailStartBtn.disabled = true;
+  const originalLabel = emailStartBtn.textContent;
+  emailStartBtn.textContent = "Sending…";
+  try {
+    const payload = await postAuth("/auth/email/start", { email });
+    state.pendingEmail = payload.email || email;
+    emailInput.value = state.pendingEmail;
+    codeTarget.textContent = payload.masked || state.pendingEmail;
+    codeInput.value = "";
+    authStep("code");
+    authBubble.textContent = "Check your inbox.";
+    const minutes = Math.max(1, Math.round((payload.expires_in || 600) / 60));
+    authSub.textContent = `I sent a six-digit code to ${
+      payload.masked || state.pendingEmail
+    }. It expires in ${minutes} minutes.`;
+    codeHint.textContent = payload.debug_code
+      ? `Local test code: ${payload.debug_code}`
+      : "";
+    codeHint.hidden = !payload.debug_code;
+    startResendCountdown(payload.resend_in ?? 45);
+    codeInput.focus();
+  } catch (error) {
+    setAuthErrorText(error.message);
+  } finally {
+    emailStartBtn.disabled = false;
+    emailStartBtn.textContent = originalLabel;
+  }
+}
+
+async function startEmailCode(event) {
+  event?.preventDefault();
+  const email = String(emailInput.value || "").trim();
+  if (!email) {
+    setAuthErrorText("Enter the email address you want to use.");
+    emailInput.focus();
+    return;
+  }
+  await requestEmailCode(email);
+}
+
+async function verifyEmailCode(event) {
+  // Step 2. A successful response either opens an existing account immediately
+  // (the cookie arrives with it) or returns needs_name plus a one-use token.
+  // The token, not the typed email, is what authorizes account creation.
+  event?.preventDefault();
+  const code = String(codeInput.value || "").replace(/\D/g, "").slice(0, 6);
+  if (code.length !== 6) {
+    setAuthErrorText("Enter the six-digit code from the email.");
+    codeInput.focus();
+    return;
+  }
+  if (!state.pendingEmail) {
+    resetAuthFlow();
+    setAuthErrorText("Request a new code for your email address.");
+    return;
+  }
+  codeVerifyBtn.disabled = true;
+  const originalLabel = codeVerifyBtn.textContent;
+  codeVerifyBtn.textContent = "Checking…";
+  try {
+    const payload = await postAuth("/auth/email/verify", {
+      email: state.pendingEmail,
+      code,
+    });
+    if (payload.authenticated) {
+      window.location.reload();
+      return;
+    }
+    if (payload.needs_name) {
+      state.registrationToken = payload.registration_token;
+      authStep("name");
+      authBubble.textContent = "One last thing.";
+      authSub.textContent = "Your email is verified. What should I call you?";
+      nameInput.value = payload.suggested_name || "";
+      nameInput.focus();
+      nameInput.select();
+      return;
+    }
+    setAuthErrorText("I couldn't finish the sign-in. Please start again.");
+  } catch (error) {
+    setAuthErrorText(error.message);
+  } finally {
+    codeVerifyBtn.disabled = false;
+    codeVerifyBtn.textContent = originalLabel;
+  }
+}
+
+async function registerAccount(event) {
+  // Step 3. The display name is the only piece of account data the browser
+  // supplies. Everything else (email, verified state, user id) comes from the
+  // consumed token on the server.
+  event?.preventDefault();
+  const name = String(nameInput.value || "").trim();
+  if (!name) {
+    setAuthErrorText("Tell me the name you want me to use.");
+    nameInput.focus();
+    return;
+  }
+  if (!state.registrationToken) {
+    resetAuthFlow();
+    setAuthErrorText("That verification expired. Request a new code.");
+    return;
+  }
+  nameSubmitBtn.disabled = true;
+  const originalLabel = nameSubmitBtn.textContent;
+  nameSubmitBtn.textContent = "Creating…";
+  try {
+    await postAuth("/auth/register", {
+      registration_token: state.registrationToken,
+      name,
+    });
+    window.location.reload();
+  } catch (error) {
+    setAuthErrorText(error.message);
+  } finally {
+    nameSubmitBtn.disabled = false;
+    nameSubmitBtn.textContent = originalLabel;
+  }
+}
+
+function backToEmail() {
+  const previous = state.pendingEmail;
+  resetAuthFlow({ focus: false });
+  emailInput.value = previous || "";
+  authBubble.textContent = "Welcome to Solizac.";
+  authSub.textContent =
+    "No password. Tell me your email and I'll send a six-digit code.";
+  emailInput.focus();
 }
 
 async function signOut() {
@@ -1904,6 +2166,22 @@ function bindEvents() {
   sendBtn.addEventListener("click", () => sendMessage(input.value));
   if (signOutBtn) signOutBtn.addEventListener("click", signOut);
   if (devSignIn) devSignIn.addEventListener("click", devSignInNow);
+  if (emailForm) emailForm.addEventListener("submit", startEmailCode);
+  if (codeForm) codeForm.addEventListener("submit", verifyEmailCode);
+  if (nameForm) nameForm.addEventListener("submit", registerAccount);
+  if (codeResendBtn) {
+    codeResendBtn.addEventListener("click", () => {
+      if (state.pendingEmail) requestEmailCode(state.pendingEmail);
+    });
+  }
+  if (codeBackBtn) codeBackBtn.addEventListener("click", backToEmail);
+  if (nameBackBtn) nameBackBtn.addEventListener("click", backToEmail);
+  if (codeInput) {
+    codeInput.addEventListener("input", () => {
+      const digits = codeInput.value.replace(/\D/g, "").slice(0, 6);
+      if (codeInput.value !== digits) codeInput.value = digits;
+    });
+  }
   if (googleSignIn) {
     googleSignIn.addEventListener("click", () => {
       authBubble.textContent = "Opening Google…";

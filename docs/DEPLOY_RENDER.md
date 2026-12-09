@@ -1,39 +1,48 @@
 # Deploy Solizac AI on Render
 
-This is the shortest safe path to a public URL with Google sign-in, verified
-email, clean per-account workspaces and HTTPS microphone access.
+This is the shortest safe path to a public URL with personal email-code
+accounts, verified addresses, clean per-account workspaces and HTTPS microphone
+access. Google sign-in is optional; email verification is the primary method.
 
 ## 1. Prerequisites
 
 - The repository pushed to GitHub.
-- A Render account.
-- A Google Cloud project.
-- A paid Render web service. SQLite needs a persistent disk; the free tier
-  cannot attach one and sleeps, so accounts and chats would disappear.
+- A Render account and a paid web service. SQLite needs a persistent disk; the
+  free tier cannot attach one, sleeps, and blocks outbound SMTP.
+- An email account that can send SMTP. Gmail with an app password is the
+  quickest option; a transactional email provider is better for scale.
+- Optional: a Google Cloud project if you also want **Continue with Google**.
 
-## 2. Create the Google OAuth client
+> Render blocks port `25` on every plan. Free web services also block `465` and
+> `587`. The paid Starter plan in `render.yaml` can reach `465` (implicit TLS)
+> and `587` (STARTTLS).
 
-> If you don't know the final Render URL yet, do section 3 first. You can create
-> the Google client and add the secrets after the first deploy; the app will
-> show `google_not_configured` until then.
+## 2. Create the SMTP credentials
 
-1. Open <https://console.cloud.google.com/> and create or select a project.
-2. Go to **APIs & Services → OAuth consent screen**.
-   - User type: **External**.
-   - App name: `Solizac AI`; add your support email and developer contact.
-   - Scopes: `openid`, `email`, `profile`.
-   - While the app is in **Testing**, add your Google account under **Test
-     users**. A public launch should complete Google verification.
-3. Go to **APIs & Services → Credentials → Create credentials → OAuth client
-   ID** and choose **Web application**.
-4. Add the Render origin and redirect URI (replace `<service>` with the actual
-   Render service name):
-   - Authorized JavaScript origin: `https://<service>.onrender.com`
-   - Authorized redirect URI: `https://<service>.onrender.com/auth/google/callback`
-5. Copy the client ID and client secret. They go into Render only.
+### Gmail (fastest)
 
-If you deploy on the custom domain later, add both the origin and redirect URI
-for that domain as well.
+1. Open your Google Account → **Security**.
+2. Turn on **2-Step Verification** if it is not already on.
+3. Open **App passwords**, create one named `Solizac`, and copy the
+   16-character value. This is not your normal account password.
+4. Use these values in Render:
+
+   | Variable | Value |
+   | --- | --- |
+   | `SOLIZAC_SMTP_HOST` | `smtp.gmail.com` |
+   | `SOLIZAC_SMTP_PORT` | `587` |
+   | `SOLIZAC_SMTP_STARTTLS` | `1` |
+   | `SOLIZAC_SMTP_SSL` | `0` |
+   | `SOLIZAC_SMTP_USER` | your full Gmail address |
+   | `SOLIZAC_SMTP_PASSWORD` | the 16-character app password |
+   | `SOLIZAC_SMTP_FROM` | the same Gmail address |
+
+### Other providers
+
+Use the provider's SMTP host and port. For port `465`, set
+`SOLIZAC_SMTP_SSL=1`; for port `587`, set `SOLIZAC_SMTP_STARTTLS=1`. Never enable
+both. Keep the sender address on a domain the provider authorises, or mail may
+be rejected as spoofing.
 
 ## 3. Create the Render service
 
@@ -45,17 +54,17 @@ for that domain as well.
    - start: `uvicorn prototype.app:app --host 0.0.0.0 --port $PORT`
    - health check: `/api/health`
    - disk: 1 GB at `/var/data`
-3. Enter the secret environment variables when prompted:
-   - `GOOGLE_CLIENT_ID`
-   - `GOOGLE_CLIENT_SECRET`
-   - `SOLIZAC_GEMINI_API_KEY` (optional; without it the demo composer answers)
-4. Deploy.
+3. Let the first deploy finish. Note the exact URL, for example
+   `https://solizac-xxxx.onrender.com`.
+4. Add the SMTP variables from section 2 in **Environment**. Optionally add
+   `SOLIZAC_GEMINI_API_KEY`.
+5. Redeploy. The app is usable as soon as SMTP is set; Google is not required.
 
 ### Manual path
 
 Create a **Web Service** with the repository, Python runtime, the build and
 start commands above, health check `/api/health`, and a 1 GB disk mounted at
-`/var/data`. Add the environment variables from `render.yaml`.
+`/var/data`. Add the environment variables from `render.yaml` and section 4.
 
 ## 4. Environment variables
 
@@ -66,52 +75,106 @@ start commands above, health check `/api/health`, and a 1 GB disk mounted at
 | `SOLIZAC_SEED_DEMO` | `0` |
 | `SOLIZAC_DEMO_MODE` | `0` |
 | `SOLIZAC_DEV_LOGIN` | `0` |
+| `SOLIZAC_SMTP_HOST` | e.g. `smtp.gmail.com` |
+| `SOLIZAC_SMTP_PORT` | `587` for STARTTLS, `465` for SSL |
+| `SOLIZAC_SMTP_STARTTLS` | `1` when the port is `587` |
+| `SOLIZAC_SMTP_SSL` | `1` when the port is `465` |
+| `SOLIZAC_SMTP_USER` | the full mailbox address |
+| `SOLIZAC_SMTP_PASSWORD` | the provider's app password |
+| `SOLIZAC_SMTP_FROM` | sender address, usually the same mailbox |
 | `SOLIZAC_PROVIDER` | `gemini` or `demo` |
-| `GOOGLE_CLIENT_ID` | Google client ID |
-| `GOOGLE_CLIENT_SECRET` | Google client secret |
 | `SOLIZAC_GEMINI_API_KEY` | optional Gemini key |
+| `GOOGLE_CLIENT_ID` | optional; only for Google sign-in |
+| `GOOGLE_CLIENT_SECRET` | optional; only for Google sign-in |
+
+`SOLIZAC_OTP_TTL`, `SOLIZAC_OTP_RESEND` and `SOLIZAC_OTP_ATTEMPTS` can stay at
+their defaults (10 minutes, 45 seconds, 5 tries). Production always disables
+`SOLIZAC_OTP_DEBUG`, so a code is never returned in the API response there.
 
 Do **not** set `SOLIZAC_PUBLIC_URL` while using the `onrender.com` address.
-Render sets `RENDER_EXTERNAL_URL`; the app uses it to build the OAuth redirect
-URI. Set `SOLIZAC_PUBLIC_URL=https://your-domain.com` only after the custom
-domain is attached and DNS is live.
+Render sets `RENDER_EXTERNAL_URL`; the app uses it for redirects. Set
+`SOLIZAC_PUBLIC_URL=https://your-domain.com` only after the custom domain is
+attached and DNS is live.
 
 ## 5. Verify after deploy
 
 1. Open `https://<service>.onrender.com`.
-2. You should see the Solizac sign-in card, not the app shell.
-3. Choose **Continue with Google**, pick your account, and approve the scopes.
-4. The app opens with a clean workspace: no Joan inbox, no demo scenarios, no
-   seeded notes. The avatar/name comes from your Google profile.
-5. Open **Trust Center → Access**. The microphone card should say `Ask when
+2. The sign-in card asks for an email. Enter one you can open.
+3. The card says a code was sent and masks the address. Check the inbox and
+   spam folder.
+4. Enter the six-digit code. A new address asks for the display name; a
+   returning address signs straight in.
+5. The workspace should greet you by that name, for example **“Hi Solomon,”**,
+   with no Joan inbox, demo scenarios or seeded notes.
+6. Open **Trust Center → Access**. The microphone card should say `Ask when
    used` or `Allowed`; on HTTPS, **Allow microphone** should trigger the browser
    prompt.
-6. Send a chat message. Without a Gemini key the demo engine answers; with a
-   key, Gemini answers when it is reachable and the deterministic composer takes
-   over if it is not.
-7. Sign out. The browser returns to the sign-in card and `/api/bootstrap`
-   returns 401.
-8. Sign in again and confirm the account's chat history is still there.
+7. Send a chat message. Without a Gemini key the demo engine answers; with a
+   key, Gemini answers when reachable and the deterministic composer takes over
+   if it is not.
+8. Sign out. `/api/bootstrap` returns 401 and the sign-in card returns.
+9. Sign in again with the same address and confirm the chat history is intact.
 
-## 6. Common failures
+To test the whole flow locally before SMTP exists, run in development mode.
+The server prints the code and shows a **Local test code** line on the card.
+Production never does this.
 
-- `redirect_uri_mismatch` — the Google redirect URI must match
+## 6. Optional: Google OAuth
+
+> If you don't know the final Render URL yet, deploy first. Add the Google
+> client after the URL is known; the email button works without it.
+
+1. Open <https://console.cloud.google.com/> and create or select a project.
+2. Go to **APIs & Services → OAuth consent screen**.
+   - User type: **External**.
+   - App name: `Solizac AI`; add your support email and developer contact.
+   - Scopes: `openid`, `email`, `profile`.
+   - While the app is in **Testing**, add your Google account under **Test
+     users**. A public launch should complete Google verification.
+3. Go to **APIs & Services → Credentials → Create credentials → OAuth client
+   ID** and choose **Web application**.
+4. Add the Render origin and redirect URI:
+   - Authorized JavaScript origin: `https://<service>.onrender.com`
+   - Authorized redirect URI:
+     `https://<service>.onrender.com/auth/google/callback`
+5. Copy the client ID and secret into Render's `GOOGLE_CLIENT_ID` and
+   `GOOGLE_CLIENT_SECRET`, then redeploy.
+6. A Google address that already has an email-code account links to that same
+   workspace; it does not create a duplicate.
+
+If you deploy on the custom domain later, add both the origin and redirect URI
+for that domain as well.
+
+## 7. Common failures
+
+- **No email arrives** — confirm all `SOLIZAC_SMTP_*` values are set, the
+  port/TLS pair is right (`587` + STARTTLS, or `465` + SSL), and the password is
+  an app password, not the mailbox password. Check spam and the Render logs.
+- **`Email verification is not configured`** — `SOLIZAC_SMTP_HOST` or
+  `SOLIZAC_SMTP_FROM` is missing. Set both and redeploy.
+- **`I couldn't send the email`** — the SMTP login or connection failed. The
+  Render log shows the provider error. Gmail needs 2-Step Verification and an
+  app password.
+- **`Wait N seconds`** — the per-address resend cooldown is active. Wait, then
+  request another code.
+- **`That code expired`** or **`Too many tries`** — request a fresh code. Old
+  codes are consumed after five wrong guesses.
+- **`redirect_uri_mismatch`** — the Google redirect URI must match
   `PUBLIC_URL + /auth/google/callback` exactly, including `https`.
-- Sign-in loops back with `auth_error=google_state` — the OAuth state expired or
-  was already used. Start again; states are single-use.
-- `auth_error=google_not_configured` — the client ID or secret is missing from
-  the Render environment.
-- The microphone says `Needs HTTPS` — you are on a plain-HTTP origin. Use the
-  Render URL, not a LAN IP. `localhost` is the only non-HTTPS exception.
-- Accounts vanish after a deploy — the disk is missing or `SOLIZAC_DB` is not
-  under `/var/data`.
-- `/docs` returns 404 — expected in production.
+- **`auth_error=google_state`** — the OAuth state expired or was already used.
+  Start again; states are single-use.
+- **The microphone says `Needs HTTPS`** — you are on a plain-HTTP origin. Use
+  the Render URL, not a LAN IP. `localhost` is the only non-HTTPS exception.
+- **Accounts vanish after a deploy** — the disk is missing or `SOLIZAC_DB` is
+  not under `/var/data`.
+- **`/docs` returns 404** — expected in production.
 
-## 7. Custom domain later
+## 8. Custom domain later
 
 1. Add the domain in Render → Settings → Custom Domains.
 2. Create the DNS records Render shows.
 3. Wait for the certificate to be issued.
 4. Set `SOLIZAC_PUBLIC_URL=https://your-domain.com`.
-5. Add the custom-domain origin and redirect URI to the Google OAuth client.
+5. Add the custom-domain origin and redirect URI to the Google OAuth client, if
+   Google is enabled.
 6. Redeploy and repeat the verification steps.

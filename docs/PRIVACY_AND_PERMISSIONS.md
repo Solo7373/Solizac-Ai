@@ -23,17 +23,24 @@ rules to a simulated phone:
 - Capability-scoped permissions (`messages.read`, `messages.send`,
   `calendar.write`, `notes.write`, `phone.call`, `apps.open`, and so on), never
   one broad device switch.
-- Accounts are real server-side boundaries. Sign-in uses Google OAuth 2.0 with
-  PKCE and verified email; the first sign-in creates the account. The browser
-  holds an opaque token in an `HttpOnly`, `SameSite=Lax`, `Secure` cookie, and
-  only the token's SHA-256 hash is stored. Every chat, attachment, memory,
-  contact, inbox, note, alarm, event, call, outbox and draft row is scoped to
-  the signed-in account's session. A browser-supplied session id that belongs to
+- Accounts are real server-side boundaries. The primary sign-in is a six-digit
+  email code: the address must be verified before an account is created, and a
+  new member chooses the display name used for the greeting. Google OAuth 2.0
+  with PKCE is an optional linked method, not a requirement. The browser holds
+  an opaque token in an `HttpOnly`, `SameSite=Lax`, `Secure` cookie, and only
+  the token's SHA-256 hash is stored. Every chat, attachment, memory, contact,
+  inbox, note, alarm, event, call, outbox and draft row is scoped to the
+  signed-in account's session. A browser-supplied session id that belongs to
   another account is ignored, not trusted. The language model cannot create a
   user, session or grant.
+- Verification codes are stored as HMAC hashes, are single-use and expire after
+  ten minutes. The name step uses a separate hashed, single-use token. The
+  address itself is sent to the SMTP provider so the code can be delivered;
+  nothing else from the workspace is included in that message.
 - Production defaults are fail-closed: `SOLIZAC_ENV=production` disables demo
-  seeding, demo scenarios, dev login, `/docs` and `/openapi.json`; cookies are
-  `Secure`; cross-origin writes are rejected by an origin check.
+  seeding, demo scenarios, dev login, debug codes, `/docs` and `/openapi.json`;
+  cookies are `Secure`; email sign-in is unavailable unless SMTP is configured;
+  cross-origin writes are rejected by an origin check.
 - Browser capabilities follow the browser's own permission model as well as
   Solizac's grants. The microphone only works on HTTPS (or localhost). A
   first-visit primer explains why voice needs the mic and lets the user trigger
@@ -88,7 +95,9 @@ rules to a simulated phone:
 
 Production hardening still needs a real device bridge (to replace the simulated
 phone), a managed database for horizontal scale, a formal retention/export
-policy, and Google OAuth verification for a fully public launch.
+policy, and a dependable transactional email provider. Google OAuth
+verification is only needed if Google sign-in is enabled for a fully public
+launch.
 
 ## Permission model (target design)
 
