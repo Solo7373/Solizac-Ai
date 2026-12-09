@@ -27,7 +27,7 @@ _RULE_STOPWORDS = {
 
 
 def _lang(language: str | None) -> str:
-    return language if language in {"en", "sw", "lg"} else "en"
+    return language if language in {"en", "sw", "lg", "fr"} else "en"
 
 
 def _first_name(name: str | None) -> str:
@@ -63,6 +63,7 @@ def messages_summary(messages: list[dict], language: str, memories: list[str]) -
             "en": "No unread messages. You're all caught up.",
             "sw": "Hakuna ujumbe mpya. Umesoma kila kitu.",
             "lg": "Tewali obubaka bupya. Obusomye bwonna.",
+            "fr": "Aucun message non lu. Vous etes a jour.",
         }[lang]
 
     lines = []
@@ -82,6 +83,7 @@ def messages_summary(messages: list[dict], language: str, memories: list[str]) -
         "en": f"{count} unread message{'s' if count != 1 else ''}.",
         "sw": f"Ujumbe {count} ambao haujasomwa.",
         "lg": f"Olina obubaka {count} obutannasomwa.",
+        "fr": f"{count} message{'s' if count != 1 else ''} non lu{'i' if count == 1 else 's'}.",
     }[lang]
     footer = {
         "en": (
@@ -98,6 +100,11 @@ def messages_summary(messages: list[dict], language: str, memories: list[str]) -
             f"Ekisinga obukulu: {urgent}. Oyagala nkuwandiikire eddamu?"
             if urgent
             else "Oyagala nkuwandiikire eddamu?"
+        ),
+        "fr": (
+            f"Le plus urgent : {urgent}. Voulez-vous que je propose une reponse ?"
+            if urgent
+            else "Voulez-vous que je propose une reponse ?"
         ),
     }[lang]
     return header + "\n\n" + "\n".join(lines) + "\n\n" + footer
@@ -120,6 +127,12 @@ def _reply_set_demo(message: str, contact: str | None, language: str) -> list[di
                 "firm": f"Ki kati {name}, jaketi eyaliyo. Omuwendo ogusinga obutono gwe 50k. Mpa amanya nga tebunnatuuka essaawa 6 ez'olweggulo bw'oba oyagala.",
                 "casual": f"Oli otya {name}! Yee, eyaliyo 😊 50k era kiri kyo. Nkikukuume?",
             }
+        elif language == "fr":
+            texts = {
+                "polite": f"Bonjour {name}, oui — le sacre du denim est toujours disponible. Il est en tres bon etat. Je peux faire 50k ; tu veux que je le reserve pour toi ?",
+                "firm": f"Bonjour {name}, le sacre est toujours disponible. Le plus bas que je peux faire est 50k. Dis-moi avant 18h si tu veux que je le reserve.",
+                "casual": f"Salut {name} ! Oui, toujours disponible 😊 50k et c est le tien. Tu veux que je le garde pour toi ?",
+            }
         else:
             texts = {
                 "polite": f"Hi {name}, yes — the denim jacket is still available. It's in great condition. I can do 50k; would you like me to reserve it for you?",
@@ -141,6 +154,12 @@ def _reply_set_demo(message: str, contact: str | None, language: str) -> list[di
                 "firm": f"{name}, ntegeeredde nti ekisigalawo kiri 300k. Nsobola okusasula 150k ku sabbiiti eno, era ekirala ku 15. Kkakasa.",
                 "casual": f"Wasuze otya {name}. Nlabye ebbaluwa — nsobola okusasula 150k ku sabbiiti eno, era ekisigalawo ku 15. Kiba kituufu?",
             }
+        elif language == "fr":
+            texts = {
+                "polite": f"Bonjour {name}. Merci de l'information. Je peux payer 150k cette semaine et le reste le 15. Est-ce que ca va ?",
+                "firm": f"Bonjour {name}, je comprends que le solde est de 300k. Je peux payer 150k cette semaine et le reste le 15. Confirme que ca va.",
+                "casual": f"Bonjour {name}. J'ai vu l'information — je peux faire 150k cette semaine et le reste le 15. Est-ce que ca va ?",
+            }
         else:
             texts = {
                 "polite": f"Good morning {name}. Thank you for the notice. I can pay 150k this week and the balance by the 15th. Would that work?",
@@ -160,6 +179,12 @@ def _reply_set_demo(message: str, contact: str | None, language: str) -> list[di
             "polite": f"Ki kati {name}, webale obubaka bwo. Nnaakuddamu mu bwangu.",
             "firm": f"Ki kati {name}, webale. Nnaakakasa ebisingawo leero nga 6 ez'olweggulo tezinatuuka.",
             "casual": f"Oli otya {name}! Webale obubaka 😊 Nnaakuddamu mangu.",
+        }
+    elif language == "fr":
+        texts = {
+            "polite": f"Bonjour {name}, merci pour ton message. Je reviendrai vers toi sous peu avec les details.",
+            "firm": f"Bonjour {name}, merci de nous avoir contactes. Je confirmerai les details d'ici la fin de la journee.",
+            "casual": f"Salut {name} ! Merci pour le message 😊 Je reviendrai vers toi sous peu.",
         }
     else:
         texts = {
@@ -212,6 +237,12 @@ def study_reply(text: str, language: str) -> str:
                 "Olaba ng'okooye. Weewummuze okusooka bwe kisoboka — oluvannyuma "
                 "mpe ebiwandiiko by'omulimu, nnaakuyamba okunoonya endowooza "
                 "enkulu n'ekyetaagisa okukola."
+            )
+        if language == "fr":
+            return (
+                "Tu sembles etre epuise. Repose-toi un peu si tu peux — "
+                "puis envoie-moi le texte de l'assignement et je t'aiderai a "
+                "trouver la teneur principale et le minimum que tu dois faire."
             )
         return (
             "You sound drained. Sleep first if you can — then send me the "
@@ -274,6 +305,12 @@ def translate_fallback(target: str, language: str) -> str:
             "eno. Nsobola okukuwandiikira eddamu mu Luganda — gezaako “nkuwandiikire "
             "Amina mu Luganda”."
         )
+    if language == "fr":
+        return (
+            "La traduction en direct necessite le modele de langue local. Je peux "
+            "encore proposer des reponses courantes en swahili ou en luganda — essaie "
+            "« reply to Amina in Luganda »."
+        )
     return (
         "Live translation needs the local language model. I can still draft common "
         "replies in Swahili or Luganda — try “reply to Amina in Luganda”."
@@ -293,6 +330,10 @@ def denial(language: str) -> str:
         "lg": (
             "Tewali buzibu — sigenda kusoma obubaka bwo. Tewali kintu kyesomeddwa "
             "wadde okukyusiddwa.\n\nOsobola okuteeka obubaka wano nkusaidde okuddamu."
+        ),
+        "fr": (
+            "Aucun probleme — je n'ai pas touche a ce service. Rien n'a ete lu ni modifie.\n\n"
+            "Tu peux quand meme coller un message ici et je t'aiderai a repondre."
         ),
     }[language]
 
@@ -449,8 +490,11 @@ def chat_reply(text: str, language: str, backend_name: str) -> str:
     def has(pattern: str) -> bool:
         return re.search(pattern, low, re.I) is not None
 
-    def reply(en: str, sw: str, lg: str) -> str:
-        return {"en": en, "sw": sw, "lg": lg}[language]
+    def reply(en: str, sw: str, lg: str, fr: str | None = None) -> str:
+        translations = {"en": en, "sw": sw, "lg": lg}
+        if fr is not None:
+            translations["fr"] = fr
+        return translations.get(language) or en
 
     # Small talk gets a warm, short answer. This stays ahead of the generic
     # demo fallback so a plain "hi" never looks like a failed command.

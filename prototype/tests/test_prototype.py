@@ -24,7 +24,7 @@ os.environ.setdefault("SOLIZAC_BACKEND", "demo")
 
 from fastapi.testclient import TestClient
 
-from prototype import attachments, auth, compose, config, consent, db, orchestrator, llm, planner
+from prototype import attachments, auth, compose, config, consent, db, orchestrator, llm, planner, templates
 from prototype.app import create_app
 from prototype.planner import ToolCall
 from prototype.tools import registry, web
@@ -966,6 +966,21 @@ class LanguageTests(PrototypeCase):
         self.assertIn("Hapa kuna njia tatu", approved["reply"])
         joined = " ".join(draft["text"] for draft in approved["drafts"]).lower()
         self.assertIn("jaketi", joined)
+
+    async def test_french_messages_summary_and_denial(self) -> None:
+        summary = templates.messages_summary([], "fr", [])
+        self.assertIn("Aucun message non lu", summary)
+
+        denial_text = templates.denial("fr")
+        self.assertIn("Aucun probleme", denial_text)
+
+        fallback = templates.translate_fallback("Please reply to Amina.", "fr")
+        self.assertIn("modele", fallback)
+
+    async def test_french_draft_reply(self) -> None:
+        drafts = templates._reply_set_demo("the denim jacket", "Amina K.", "fr")
+        self.assertTrue(drafts)
+        self.assertIn("Bonjour", drafts[0]["text"])
 
     async def test_luganda_call_and_note(self) -> None:
         call = await self.ask("Nkube Mama.", "lg")

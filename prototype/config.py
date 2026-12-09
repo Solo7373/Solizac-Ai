@@ -215,9 +215,10 @@ LANGUAGES = [
     {"code": "en", "label": "English", "native": "English"},
     {"code": "sw", "label": "Swahili", "native": "Kiswahili"},
     {"code": "lg", "label": "Luganda", "native": "Luganda", "beta": True},
+    {"code": "fr", "label": "French", "native": "Français"},
 ]
 
-LANGUAGE_NAMES = {"en": "English", "sw": "Swahili", "lg": "Luganda"}
+LANGUAGE_NAMES = {"en": "English", "sw": "Swahili", "lg": "Luganda", "fr": "French"}
 
 
 def language_name(code: str | None) -> str:

@@ -117,7 +117,7 @@ const toastEl = $("#toast");
 const themeBtn = $("#themeBtn");
 const themeColor = $("#themeColor");
 
-const LANG_LABELS = { en: "EN", sw: "SW", lg: "LG" };
+const LANG_LABELS = { en: "EN", sw: "SW", lg: "LG", fr: "FR" };
 
 function applyTheme(theme) {
   const dark = theme === "dark";
@@ -142,6 +142,7 @@ const LANG_PLACEHOLDERS = {
   en: "Ask Solizac anything…",
   sw: "Uliza Solizac chochote…",
   lg: "Buuza Solizac ekintu kyonna…",
+  fr: "Demande a Solizac quoi…",
 };
 const AUDIT_LABELS = {
   "session.started": "Session started",
@@ -848,7 +849,7 @@ function updateLanguageUi() {
   $$("button[data-lang]", langMenu).forEach((button) => {
     button.classList.toggle("active", button.dataset.lang === state.language);
   });
-  document.documentElement.lang = state.language === "lg" ? "lg" : state.language === "sw" ? "sw" : "en";
+  document.documentElement.lang = state.language === "lg" ? "lg" : state.language === "sw" ? "sw" : state.language === "fr" ? "fr" : "en";
 }
 
 function setBusy(busy) {
