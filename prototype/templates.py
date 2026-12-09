@@ -507,6 +507,7 @@ def chat_reply(text: str, language: str, backend_name: str) -> str:
             "I'm doing well, thanks for asking — ready to help. How's your day going?",
             "Niko salama, asante kwa kuuliza — tayari kukusaidia. Siku yako inaendaje?",
             "Ndi bulungi, webale okubuuza — mbeetegefu okukuyamba. Olunaku lwo lutambula lutya?",
+            "Je vais bien, merci de poser la question — pret a aider. Comment va ta journee ?",
         )
 
     if has(
@@ -939,6 +940,7 @@ def web_follow_up_answer(data: dict, language: str) -> str:
         "en": f"He got into power on {when}.",
         "sw": f"Alipata madaraka mnamo {when}.",
         "lg": f"Yatandika okufuga mu {when}.",
+        "fr": f"Il est entre au pouvoir le {when}.",
     }[language]
     source = (data.get("sources") or [{}])[0]
     source_line = (
@@ -962,6 +964,10 @@ def calculation_failed(language: str) -> str:
             "Sisobodde kukola kubala okwo — gezaako “15% ya 200 ni mmeka?” oba "
             "“250 * 4 ni mmeka?”"
         ),
+        "fr": (
+            "Je n’ai pas pu calculer. Essaie « quel est 15% de 200 ? » ou « quel "
+            "est 250 * 4 ? »"
+        ),
     }[language]
 
 
@@ -973,6 +979,7 @@ def confirmation(kind: str, data: dict, language: str, title: str | None = None)
             "en": f"Note added: “{title or data.get('title', 'Note')}”.",
             "sw": f"Dokezo limeongezwa: “{title or data.get('title', 'Dokezo')}”.",
             "lg": f"Ekiwandiiko kyonnyezeddwa: “{title or data.get('title', 'Ekiwandiiko')}”.",
+            "fr": f"Note ajoutee : “{title or data.get('title', 'Note')}”.",
         }[language]
     if kind == "reminder":
         return {
@@ -985,12 +992,14 @@ def confirmation(kind: str, data: dict, language: str, title: str | None = None)
             "en": f"Alarm set for {data.get('time', when)}.",
             "sw": f"Kengele imewekwa: {data.get('time', when)}.",
             "lg": f"Alamu eteekeddwa: {data.get('time', when)}.",
+            "fr": f"Alarme definie pour {data.get('time', when)}.",
         }[language]
     if kind == "call":
         return {
             "en": f"Calling {name}.",
             "sw": f"Ninampigia {name}.",
             "lg": f"Nkuba {name}.",
+            "fr": f"Appel en cours vers {name}.",
         }[language]
     if kind == "whatsapp":
         if not data.get("name") or data.get("name") == "WhatsApp":
@@ -1003,11 +1012,13 @@ def confirmation(kind: str, data: dict, language: str, title: str | None = None)
             "en": f"Prepared a message draft for {name}.",
             "sw": f"Nimetayarisha rasimu ya ujumbe kwa {name}.",
             "lg": f"Nteekedde ekiwandiiko ky'ubutumwa eri {name}.",
+            "fr": f"Brouillon de message prepare pour {name}.",
         }[language]
     if kind == "send":
         return {
             "en": f"Sent to {name}.",
             "sw": f"Imetumwa kwa {name}.",
             "lg": f"Buweereddwa eri {name}.",
+            "fr": f"Envoye a {name}.",
         }[language]
     return data.get("summary", "Done.")
