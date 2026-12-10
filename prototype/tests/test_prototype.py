@@ -20,6 +20,8 @@ from datetime import date, datetime
 from pathlib import Path
 from unittest import mock
 
+import httpx
+
 os.environ.setdefault("SOLIZAC_BACKEND", "demo")
 
 from fastapi.testclient import TestClient
@@ -648,7 +650,9 @@ class BackendTests(PrototypeCase):
                     return FakeResponse()
                 raise RuntimeError("teacher unavailable")
 
-        with mock.patch("prototype.llm.httpx.AsyncClient", FakeClient):
+        with mock.patch("prototype.llm.httpx.AsyncClient", FakeClient), mock.patch.object(
+            llm, "TEACHER_BACKOFF_SECONDS", 0.01
+        ):
             backend = llm.GeminiBackend(
                 api_key="test-key",
                 model="gemini-2.5-flash",
@@ -661,6 +665,124 @@ class BackendTests(PrototypeCase):
             any(model == "gemini-flash-latest" for model in calls),
             f"expected a teacher model fallback, got calls={calls}",
         )
+
+    async def test_gemini_rotates_keys_and_keeps_key_out_of_url(self) -> None:
+        llm.reset_gemini_state()
+        calls: list[tuple[str, bool]] = []
+
+        class FakeClient:
+            def __init__(self, *args, **kwargs) -> None:
+                pass
+
+            async def __aenter__(self) -> "FakeClient":
+                return self
+
+            async def __aexit__(self, *exc) -> bool:
+                return False
+
+            async def post(self, url, **kwargs):
+                key = kwargs["headers"]["x-goog-api-key"]
+                calls.append((key, "params" in kwargs))
+                request = httpx.Request("POST", url)
+                if key == "key-a":
+                    return httpx.Response(
+                        429,
+                        headers={"retry-after": "60"},
+                        request=request,
+                    )
+                return httpx.Response(
+                    200,
+                    json={
+                        "candidates": [
+                            {"content": {"parts": [{"text": "Fine."}]}}
+                        ]
+                    },
+                    request=request,
+                )
+
+        with mock.patch("prototype.llm.httpx.AsyncClient", FakeClient):
+            backend = llm.GeminiBackend(
+                api_keys=["key-a", "key-b"],
+                model="gemini-3.5-flash",
+                url="https://example.test",
+            )
+            reply = await backend.complete("You are Solizac.", "Hi.", max_tokens=64)
+            self.assertEqual(reply, "Fine.")
+
+            # The first key is parked, so the next request must skip it.
+            calls.clear()
+            await backend.complete("You are Solizac.", "Hi again.", max_tokens=64)
+
+        self.assertEqual([key for key, _ in calls], ["key-b"])
+        self.assertFalse(any(has_params for _, has_params in calls))
+        self.assertEqual(backend.key_pool.available_count(), 1)
+
+    async def test_gemini_parks_a_rejected_key_and_uses_the_next(self) -> None:
+        llm.reset_gemini_state()
+        seen: list[str] = []
+
+        class FakeClient:
+            def __init__(self, *args, **kwargs) -> None:
+                pass
+
+            async def __aenter__(self) -> "FakeClient":
+                return self
+
+            async def __aexit__(self, *exc) -> bool:
+                return False
+
+            async def post(self, url, **kwargs):
+                key = kwargs["headers"]["x-goog-api-key"]
+                seen.append(key)
+                request = httpx.Request("POST", url)
+                if key == "bad-key":
+                    return httpx.Response(403, request=request)
+                return httpx.Response(
+                    200,
+                    json={
+                        "candidates": [
+                            {"content": {"parts": [{"text": "Fine."}]}}
+                        ]
+                    },
+                    request=request,
+                )
+
+        with mock.patch("prototype.llm.httpx.AsyncClient", FakeClient):
+            backend = llm.GeminiBackend(
+                api_keys=["bad-key", "good-key"],
+                model="gemini-3.5-flash",
+                url="https://example.test",
+            )
+            reply = await backend.complete("You are Solizac.", "Hi.", max_tokens=64)
+
+        self.assertEqual(reply, "Fine.")
+        self.assertEqual(seen, ["bad-key", "good-key"])
+        self.assertEqual(backend.key_pool.cooling_count(), 1)
+
+    async def test_gemini_extra_keys_are_read_from_config(self) -> None:
+        llm.reset_gemini_state()
+        with mock.patch.object(config, "GEMINI_API_KEY", "primary"), mock.patch.object(
+            config, "GEMINI_EXTRA_KEYS", ("second", "third")
+        ):
+            backend = llm.GeminiBackend()
+        self.assertEqual(backend.key_pool.keys, ["primary", "second", "third"])
+
+    def test_gemini_reads_retry_delay_and_daily_quotas(self) -> None:
+        request = httpx.Request("POST", "https://example.test")
+        per_minute = httpx.Response(
+            429,
+            text='{"error":{"details":[{"retryDelay":"17s"}]}}',
+            request=request,
+        )
+        per_day = httpx.Response(
+            429,
+            text='{"error":{"details":[{"retryDelay":"30s"}],'
+            '"quotaId":"GenerateRequestsPerDayPerProjectPerModel"}}',
+            request=request,
+        )
+        self.assertEqual(llm._retry_after_seconds(per_minute), 17.0)
+        # A daily quota does not recover in seconds; park the key for an hour.
+        self.assertEqual(llm._retry_after_seconds(per_day), 3600.0)
 
     async def test_gemini_teacher_stops_at_the_total_time_budget(self) -> None:
         calls: list[str] = []
@@ -1455,6 +1577,21 @@ class ApiTests(unittest.TestCase):
             status = client.get("/api/auth/status").json()
             self.assertFalse(status["authenticated"])
             self.assertIsNone(status["user"])
+
+    def test_health_reports_degraded_when_gemini_has_no_key(self) -> None:
+        llm._cache = None
+        try:
+            with mock.patch.object(config, "PROVIDER", "gemini"), mock.patch.object(
+                config, "GEMINI_API_KEY", ""
+            ), mock.patch.object(config, "GEMINI_EXTRA_KEYS", ()):
+                with TestClient(create_app(self.db_path)) as client:
+                    health = client.get("/api/health").json()
+        finally:
+            llm._cache = None
+        self.assertEqual(health["status"], "degraded")
+        self.assertEqual(health["provider"]["requested"], "gemini")
+        self.assertEqual(health["provider"]["active"], "demo")
+        self.assertTrue(health["provider"]["fallback"])
 
     def test_bootstrap_chat_consent_audit_and_static_assets(self) -> None:
         with TestClient(create_app(self.db_path)) as client:

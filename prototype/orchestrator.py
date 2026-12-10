@@ -635,7 +635,10 @@ async def _answer_attachment(
         composed = await compose.compose_audio(backend, attachment, request, language)
     else:
         composed = await compose.compose_attachment(backend, attachment, request, language)
-    updated = attachments.mark_analyzed(session_id, attachment["id"], backend.name)
+    # Record the engine that actually answered, not the one that was merely
+    # selected. A local fallback must never be audited as a cloud reading.
+    provider = composed.engine or "local"
+    updated = attachments.mark_analyzed(session_id, attachment["id"], provider)
     consent.audit(
         session_id,
         "attachment.analyzed",
@@ -644,8 +647,8 @@ async def _answer_attachment(
         detail={
             "format": attachment["extension"].lstrip("."),
             "chars": attachment["chars"],
-            "provider": backend.name,
-            "cloud": backend.name in {"gemini", "solizac"},
+            "provider": provider,
+            "cloud": provider in {"gemini", "solizac"},
         },
     )
     message = _add_message(

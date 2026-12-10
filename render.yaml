@@ -22,6 +22,12 @@ services:
         value: gemini
       - key: SOLIZAC_GEMINI_MODEL
         value: gemini-3.5-flash
+      - key: SOLIZAC_GEMINI_TIMEOUT
+        value: "30"
+      - key: SOLIZAC_GEMINI_BUDGET
+        value: "45"
+      - key: SOLIZAC_GEMINI_MAX_CONCURRENCY
+        value: "4"
       - key: SOLIZAC_DB
         value: /var/data/solizac.db
       - key: SOLIZAC_SEED_DEMO
@@ -38,6 +44,11 @@ services:
       - key: GOOGLE_CLIENT_SECRET
         sync: false
       - key: SOLIZAC_GEMINI_API_KEY
+        sync: false
+      # Optional failover keys, comma-separated. They must come from separate
+      # Google projects to add capacity; keys in one project share one quota.
+      # A paid Gemini tier is still the only way to guarantee 24/7 service.
+      - key: SOLIZAC_GEMINI_API_KEYS
         sync: false
       # Email sign-in (the primary account method). These are prompted for
       # during the first Blueprint sync. The defaults below are the Gmail

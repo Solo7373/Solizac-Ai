@@ -12,6 +12,7 @@ enabled), the Gemini API (when selected), and the Solizac API (when selected).
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 APP_NAME = "Solizac AI"
@@ -38,6 +39,18 @@ OLLAMA_TIMEOUT_SECONDS = float(os.environ.get("SOLIZAC_OLLAMA_TIMEOUT", "90"))
 GEMINI_API_KEY = (
     os.environ.get("SOLIZAC_GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY") or ""
 ).strip()
+# Extra keys are for failover, not for multiplying a free-tier quota: Google
+# counts Gemini quota per project, so keys from the same project share a limit.
+# A paid tier (or Vertex AI quota) is the only honest way to stay up 24/7.
+GEMINI_EXTRA_KEYS = tuple(
+    dict.fromkeys(
+        key.strip()
+        for key in re.split(
+            r"[,;\s]+", os.environ.get("SOLIZAC_GEMINI_API_KEYS", "")
+        )
+        if key.strip()
+    )
+)
 GEMINI_MODEL = (
     os.environ.get("SOLIZAC_GEMINI_MODEL") or os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash"
 ).strip()
@@ -47,7 +60,17 @@ GEMINI_BASE_URL = (
     or "https://generativelanguage.googleapis.com/v1beta"
 ).rstrip("/")
 GEMINI_TIMEOUT_SECONDS = float(
-    os.environ.get("SOLIZAC_GEMINI_TIMEOUT") or os.environ.get("GEMINI_TIMEOUT") or "90"
+    os.environ.get("SOLIZAC_GEMINI_TIMEOUT") or os.environ.get("GEMINI_TIMEOUT") or "30"
+)
+# Interactive chat gets one overall deadline. When every attempt is exhausted,
+# compose.py uses the local reply instead of making the member wait longer.
+GEMINI_TOTAL_BUDGET_SECONDS = float(
+    os.environ.get("SOLIZAC_GEMINI_BUDGET") or "45"
+)
+# Cap simultaneous teacher calls so a burst of chats does not trip the API's
+# per-minute limit and turn every reply into a local fallback.
+GEMINI_MAX_CONCURRENCY = max(
+    1, int(os.environ.get("SOLIZAC_GEMINI_MAX_CONCURRENCY", "4"))
 )
 
 # Our own API. The contract is intentionally small so the prototype can switch

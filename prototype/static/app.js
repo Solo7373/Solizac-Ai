@@ -239,6 +239,11 @@ const UI_TEXT = {
   "app.title": { en: "Solizac AI — your day, sorted", fr: "Solizac AI — votre journée, organisée" },
   "engine.demo": { en: "Demo engine", fr: "Moteur démo" },
   "engine.fallback": { en: "Demo fallback", fr: "Repli démo" },
+  "engine.degraded": { en: "Gemini · local fallback", fr: "Gemini · repli local" },
+  "engine.degradedDetail": {
+    en: "Gemini is configured but not currently serving. Replies come from the local composer until the key recovers.",
+    fr: "Gemini est configuré mais ne répond pas pour le moment. Les réponses viennent du composeur local jusqu'au rétablissement de la clé.",
+  },
   "engine.model": { en: "Model", fr: "Modèle" },
   "engine.status": { en: "Engine status", fr: "État du moteur" },
 
@@ -1234,11 +1239,14 @@ function renderScenarios() {
 function updateEngine() {
   const backend = state.backend || {};
   const live = ["ollama", "gemini", "solizac"].includes(backend.name);
-  engineDot.classList.toggle("live", live);
+  const degraded = live && backend.online === false;
+  engineDot.classList.toggle("live", live && !degraded);
   engineLabel.textContent = live
-    ? (backend.label || t("engine.model"))
+    ? (degraded ? t("engine.degraded") : (backend.label || t("engine.model")))
     : (state.provider?.fallback ? t("engine.fallback") : t("engine.demo"));
-  engineBadge.title = backend.detail || t("engine.status");
+  engineBadge.title = degraded
+    ? t("engine.degradedDetail")
+    : (backend.detail || t("engine.status"));
 }
 
 function updateLanguageUi() {

@@ -166,14 +166,27 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
     async def health():
         backend = await get_backend()
         active = backend.describe()
+        # A demo/Ollama workspace is healthy by design. A hosted backend is
+        # degraded when configuration silently falls back to demo or every
+        # Gemini key is cooling down after rate-limit/auth failures.
+        requested = getattr(backend, "requested", config.PROVIDER)
+        hosted = requested in {"gemini", "solizac"} or active.get("name") in {
+            "gemini",
+            "solizac",
+        }
+        healthy = (not hosted) or (
+            not getattr(backend, "fallback", False)
+            and bool(active.get("online"))
+        )
         return {
-            "status": "ok",
+            "status": "ok" if healthy else "degraded",
             "app": config.APP_NAME,
             "version": config.VERSION,
             "provider": {
-                "requested": getattr(backend, "requested", config.PROVIDER),
+                "requested": requested,
                 "active": active["name"],
                 "fallback": bool(getattr(backend, "fallback", False)),
+                "online": bool(active.get("online")),
             },
             "backend": active,
             "auth": {

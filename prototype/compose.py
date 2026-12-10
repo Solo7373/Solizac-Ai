@@ -32,6 +32,10 @@ class ComposeResult:
     sources: list[dict[str, Any]] = field(default_factory=list)
     image_b64: str = ""
     image_mime: str = "image/png"
+    # Which engine actually produced this text. "local" means the curated
+    # composer answered because the teacher failed or was not selected, so
+    # audit records must not claim a cloud provider read the material.
+    engine: str = "local"
 
 
 def _lang_name(code: str) -> str:
@@ -393,7 +397,7 @@ async def compose_attachment(
             max_tokens=560,
             temperature=0.35,
         )
-        return ComposeResult(answer)
+        return ComposeResult(answer, engine=backend.name)
     except Exception as exc:  # fallback stays honest and local
         logging.getLogger("solizac.compose").warning("attachment fallback: %s", exc)
         return ComposeResult(_local_attachment_digest(attachment, text, language))
@@ -464,10 +468,16 @@ async def compose_image(
     edited_mime = str(result.get("mime_type") or mime_type)
     if edited_b64:
         edited_b64 = _ensure_1080p_b64(edited_b64, edited_mime)
-    text = str(result.get("text") or "").strip() or _local_image_digest(
-        attachment, instruction, language
+    model_text = str(result.get("text") or "").strip()
+    text = model_text or _local_image_digest(attachment, instruction, language)
+    return ComposeResult(
+        text,
+        image_b64=edited_b64,
+        image_mime=edited_mime,
+        # If the model produced neither text nor an image, this is the local
+        # digest and must not be audited as a cloud analysis.
+        engine=backend.name if (model_text or edited_b64) else "local",
     )
-    return ComposeResult(text, image_b64=edited_b64, image_mime=edited_mime)
 
 
 def _local_image_digest(
@@ -603,7 +613,7 @@ async def compose_audio(
         )
 
     text = str(result.get("text") or "").strip()
-    return ComposeResult(text)
+    return ComposeResult(text, engine=backend.name)
 
 
 async def _llm_messages_summary(

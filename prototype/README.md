@@ -133,6 +133,10 @@ scoped grants:
 
 ## Deploy to Render
 
+The full launch checklist (Git remote, Render disk, SMTP, Gemini billing,
+monitoring, backups and the remaining product work) is tracked in
+[`docs/STATUS.md`](../docs/STATUS.md). This section covers the service itself.
+
 Requirements: a Render account, a paid Render web service with a persistent
 disk, and an email account that can send SMTP (for example a Gmail account with
 an app password). The free tier cannot attach a disk, so SQLite would be wiped
@@ -346,10 +350,13 @@ The tests use a temporary database per test. They never touch
 | `PORT` | *(unset)* | Render's bind port; overrides the prototype port |
 | `SOLIZAC_OLLAMA_URL` | `http://127.0.0.1:11434` | Local Ollama only |
 | `SOLIZAC_OLLAMA_MODEL` | `qwen2.5:0.5b-instruct` | Optional local model |
-| `SOLIZAC_GEMINI_API_KEY` | *(unset)* | Gemini key (required for `SOLIZAC_PROVIDER=gemini`) |
+| `SOLIZAC_GEMINI_API_KEY` | *(unset)* | Primary Gemini key (required for `SOLIZAC_PROVIDER=gemini`) |
+| `SOLIZAC_GEMINI_API_KEYS` | *(unset)* | Optional comma-separated failover keys from separate projects |
 | `SOLIZAC_GEMINI_MODEL` | `gemini-3.5-flash` | Gemini model |
 | `SOLIZAC_GEMINI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta` | Gemini API base |
-| `SOLIZAC_GEMINI_TIMEOUT` | `90` | Seconds per Gemini request |
+| `SOLIZAC_GEMINI_TIMEOUT` | `30` | Seconds per Gemini attempt |
+| `SOLIZAC_GEMINI_BUDGET` | `45` | Total seconds for one teacher request before local fallback |
+| `SOLIZAC_GEMINI_MAX_CONCURRENCY` | `4` | Simultaneous Gemini calls per process |
 | `SOLIZAC_API_URL` | `http://127.0.0.1:8770` | Our own API base |
 | `SOLIZAC_API_KEY` | *(unset)* | Bearer token for the Solizac API |
 | `SOLIZAC_MODEL` | `solizac-1` | Model name sent to the Solizac API |
@@ -388,9 +395,43 @@ fails. The backend disables the model's hidden "thinking" budget
 (`thinkingConfig.thinkingBudget = 0`) so short demo replies are not truncated
 mid-sentence, and well-scoped self-questions ("how many languages can you
 speak?", "what can you do?", "who are you?") are answered deterministically from
-the persona instead of the model. A whole teacher request is capped at 120
-seconds; if the upstream hangs, the local composer takes over instead of leaving
-the chat spinning.
+the persona instead of the model. A whole teacher request is capped at
+`SOLIZAC_GEMINI_BUDGET` seconds (45 by default); if the upstream hangs, the local
+composer takes over instead of leaving the chat spinning. The request uses the
+`x-goog-api-key` header, never a key in the URL.
+
+## Keeping Gemini online
+
+The app already retries transient failures, rotates keys, and falls back to the
+curated composer instead of breaking the chat. That is reliability, not a
+guarantee: **a free-tier Gemini key cannot be active 24/7**. Free quotas are
+small, per project and shared by every key in that project, so a busy workspace
+will hit `429` and local replies will appear intermittently by design.
+
+For a production workspace:
+
+1. Enable billing on the Google AI Studio project (paid tier) and set a budget
+   alert. Paid-tier prompts are not used to improve Google's products; free-tier
+   prompts may be.
+2. Use a stable GA model id, not a preview or experimental alias, and request a
+   quota increase if the expected chats per minute exceed the default.
+3. Keep the key server-side in Render's environment variables. Restrict it to
+   the Generative Language API, keep local and production keys separate, and
+   rotate it on a schedule or immediately if it leaks.
+4. `SOLIZAC_GEMINI_API_KEYS` adds failover keys from *separate* projects. Two
+   keys from one project share one quota and do not add capacity. Do not use
+   extra projects to evade Google's limits; use the paid tier and a quota
+   increase instead.
+5. Watch `/api/health`. `status: degraded` means the requested Gemini backend is
+   not serving: no key, a configuration fallback, or every key cooling down
+   after `429`/`401`/`403`. Add an external uptime monitor and a Render alert on
+   this endpoint.
+6. Keep one Render instance. SQLite and the key-cooldown state are per process;
+   horizontal scaling would need Postgres and a shared rate-limit store.
+
+If a request still fails after keys, models and retries are exhausted, the reply
+falls back to the local composer and the attachment audit records `local`, not a
+cloud provider. The member sees an answer; monitoring sees the degradation.
 
 `solizac` calls our own service at `SOLIZAC_API_URL` with `POST /v1/chat`:
 

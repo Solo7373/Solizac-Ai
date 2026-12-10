@@ -1,0 +1,98 @@
+# Status and remaining work
+
+Updated 10 December 2026. This is the launch view: what is shipped, what is
+still missing, and what is blocked on accounts, credentials or decisions.
+
+## Shipped
+
+- Verified accounts: email one-time codes (HMAC-hashed, 10-minute lifetime,
+  one use, resend and hourly limits), HTTP-only sessions, per-account data
+  ownership, optional Google sign-in.
+- Consent layer, per-scope grants, revocation and audit export. Device actions
+  are simulated behind the same consent checks.
+- Memory, document/image/audio attachments, browser text-to-speech, and a
+  voice-note / voice-call path.
+- Four languages (`en`, `sw`, `lg`, `fr`). French is full-stack: UI copy,
+  intent matching, replies, permission text, dates, TTS, tests and docs.
+- Desktop-first dashboard with a responsive off-canvas sidebar, dark/light
+  theme and a static desktop layout.
+- Gemini reliability layer: key pool with cooldowns, `Retry-After` and daily
+  quota handling, invalid-key parking, jittered retries, header auth, a
+  45-second request budget, a concurrency cap, truthful audit engine labels,
+  a degraded health state and a visible degraded badge.
+- Automated tests, Render blueprint and deployment/privacy/demo docs.
+
+## Not built yet
+
+### P0 - required for the public launch
+
+1. **Git remote.** The project is committed on `master`, but no GitHub
+   repository or remote exists and `gh` is not installed. Render deploys from a
+   remote, so this blocks everything else.
+2. **Render service.** The blueprint in `render.yaml` is ready but has not been
+   applied. Public hosting needs the paid Starter plan and the 1 GB persistent
+   disk at `/var/data`.
+3. **Email delivery.** No SMTP credentials are configured. Gmail app passwords
+   work for a first launch; a transactional provider (Resend, Postmark, SES) is
+   safer for public volume and deliverability.
+4. **Gemini production key and billing.** No key is configured locally. A free
+   key cannot serve 24/7; enable billing, set a budget alert, and add the key in
+   Render only.
+5. **Uptime monitoring.** Add an external monitor that checks the JSON body of
+   `/api/health` for `"status":"degraded"` and alerts. Render's own health check
+   only keeps the process alive; it does not tell anyone Gemini stopped serving.
+6. **Account lifecycle.** Audit export exists, but there is no delete-account
+   endpoint, no full personal-data export, and no written retention policy.
+7. **Backups.** Nothing schedules or verifies backups of
+   `/var/data/solizac.db`. Before real accounts exist, add a daily copy, an
+   off-instance retention window and a restore drill.
+8. **Legal pages.** Privacy policy and terms are not published as pages.
+
+### P1 - reliability, security and scale
+
+- Move accounts, sessions and chat tables to Postgres before running more than
+  one instance. SQLite and the key cooldowns are per process.
+- Add error tracking and alerting (for example Sentry or Render log alerts).
+- Run a load/soak test against the deployed instance, including attachment and
+  voice paths.
+- Replace the Gmail app password with a transactional email provider.
+- Complete Google OAuth verification only if Google sign-in is enabled for the
+  public.
+- Write a secret-rotation runbook and rehearse rotating the Gemini and SMTP
+  credentials.
+
+### P2 - product and R&D
+
+- Build the provider-agnostic Solizac API (`/v1/health`, `/v1/models`,
+  `/v1/generate`, `/v1/chat`) described in `docs/API_ROADMAP.md`.
+- Train and serve the 30M-60M local dialogue model; the current 2.15M
+  checkpoint is R&D and does not answer chat.
+- Add a model card with data, limits, evaluations and failure modes.
+- Build the Android device bridge behind the existing consent boundary.
+- Add video analysis with its own consent and retention path.
+- Add a workspace switcher for accounts with more than one workspace.
+- Expand Swahili and Luganda beyond the curated command set with evaluated
+  data, not machine translation alone.
+
+## Blocked on you
+
+| Item | Needed |
+| --- | --- |
+| GitHub remote | Repository URL, or install `gh` and authenticate |
+| Render | Create the Blueprint and approve the paid disk |
+| Email | SMTP host, port, mailbox and app password (or a transactional provider key) |
+| Gemini | Paid-tier project, API key and budget alert |
+| Monitoring | Uptime monitor endpoint and alert recipient |
+| Domain | Optional custom domain and DNS access |
+
+## Gemini 24/7 in one paragraph
+
+The code now fails over between keys, parks throttled or rejected keys, honours
+Google's retry hints, stops a bad request after 45 seconds and reports a
+degraded state instead of pretending everything is fine. That makes outages
+shorter and visible, but it cannot create quota. A free-tier key is rate-limited
+by project and will still return `429` under real use. Sustained 24/7 service
+requires the paid Gemini tier (or Vertex AI), a stable model id, a quota
+increase if traffic needs it, billing alerts, an external monitor and one Render
+instance. The operator checklist and key-rotation rules live in
+`prototype/README.md` under **Keeping Gemini online**.

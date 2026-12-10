@@ -87,9 +87,19 @@ start commands above, health check `/api/health`, and a 1 GB disk mounted at
 | `SOLIZAC_SMTP_PASSWORD` | the provider's app password |
 | `SOLIZAC_SMTP_FROM` | sender address, usually the same mailbox |
 | `SOLIZAC_PROVIDER` | `gemini` or `demo` |
-| `SOLIZAC_GEMINI_API_KEY` | optional Gemini key |
+| `SOLIZAC_GEMINI_API_KEY` | required for `gemini`; paid tier recommended |
+| `SOLIZAC_GEMINI_API_KEYS` | optional failover keys from separate projects |
+| `SOLIZAC_GEMINI_TIMEOUT` | `30` seconds per attempt |
+| `SOLIZAC_GEMINI_BUDGET` | `45` seconds total before local fallback |
 | `GOOGLE_CLIENT_ID` | optional; only for Google sign-in |
 | `GOOGLE_CLIENT_SECRET` | optional; only for Google sign-in |
+
+A free Gemini key cannot keep a public workspace online 24/7: quotas are small
+and shared by every key in the same Google project. Enable billing, set a budget
+alert, use a stable model id, and add an external monitor on `/api/health`.
+`status: degraded` means Gemini is not serving and replies are coming from the
+local composer. See **Keeping Gemini online** in `prototype/README.md` for the
+key-rotation and failover details.
 
 `SOLIZAC_OTP_TTL`, `SOLIZAC_OTP_RESEND` and `SOLIZAC_OTP_ATTEMPTS` can stay at
 their defaults (10 minutes, 45 seconds, 5 tries). Production always disables
@@ -113,9 +123,9 @@ attached and DNS is live.
 6. Open **Trust Center → Access**. The microphone card should say `Ask when
    used` or `Allowed`; on HTTPS, **Allow microphone** should trigger the browser
    prompt.
-7. Send a chat message. Without a Gemini key the demo engine answers; with a
-   key, Gemini answers when reachable and the deterministic composer takes over
-   if it is not.
+7. Send a chat message. With a Gemini key, Gemini answers when reachable; if
+   every key is cooling down, the deterministic composer takes over and
+   `/api/health` reports `degraded`. Without a key, the demo engine answers.
 8. Sign out. `/api/bootstrap` returns 401 and the sign-in card returns.
 9. Sign in again with the same address and confirm the chat history is intact.
 
