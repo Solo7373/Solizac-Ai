@@ -87,19 +87,76 @@ SCENARIOS = [
 ]
 
 
+# French scenario copy keeps the demo strip usable after switching language.
+# The ids, icons and prompts stay aligned with SCENARIOS by id.
+_SCENARIO_FR = {
+    "messages": {
+        "label": "Vérifier les messages",
+        "prompt": "Vérifie mes messages non lus et dis-moi ce qui est urgent.",
+    },
+    "reply": {
+        "label": "Répondre à Amina",
+        "prompt": "Aide-moi à répondre à Amina au sujet de la veste en jean.",
+    },
+    "study": {
+        "label": "Expliquer un devoir",
+        "prompt": (
+            "Explique-moi ce devoir : « Discute de l'impact de l'argent mobile "
+            "sur les petits commerces en Ouganda. Donne au moins trois exemples "
+            "et cite une source. »"
+        ),
+    },
+    "plan": {
+        "label": "Planifier ma soirée",
+        "prompt": (
+            "Rappelle-moi d'appeler Maman à 17h et ajoute une note pour acheter "
+            "du lait."
+        ),
+    },
+    "call": {"label": "Appeler Maman", "prompt": "Appelle Maman."},
+    "whatsapp": {
+        "label": "Préparer un message",
+        "prompt": "Ouvre un brouillon de message pour Amina.",
+    },
+    "memory": {
+        "label": "Mémoriser une préférence",
+        "prompt": "Souviens-toi que je préfère les réponses polies.",
+    },
+    "teach": {
+        "label": "Apprendre une règle",
+        "prompt": (
+            "Apprends-moi : quand un client demande une remise, dis qu'il n'y a "
+            "pas de remise, mais que la livraison est gratuite."
+        ),
+    },
+    "hello": {"label": "Dire bonjour", "prompt": "Bonjour Solizac ! Comment vas-tu ?"},
+    "fact": {
+        "label": "Poser une question factuelle",
+        "prompt": "Qui est le président de l'Ouganda ?",
+    },
+}
+
+
 # --------------------------------------------------------------------------
 # Sessions and bootstrap
 # --------------------------------------------------------------------------
 
 
-def build_scenarios(session_id: str) -> list[dict[str, Any]]:
+def build_scenarios(session_id: str, language: str = "en") -> list[dict[str, Any]]:
     """Scenario chips for the demo strip, derived from session context.
 
     Hosted accounts start clean, so the curated demo strip is only returned
     when demo mode is enabled. A reply draft discovered inside the session's own
-    history still gets promoted to the top.
+    history still gets promoted to the top. French sessions get French labels
+    and prompts so tapping a chip sends a command the planner understands.
     """
-    scenarios = [dict(scenario) for scenario in SCENARIOS] if config.DEMO_MODE else []
+    scenarios = []
+    if config.DEMO_MODE:
+        for scenario in SCENARIOS:
+            item = dict(scenario)
+            if language == "fr":
+                item.update(_SCENARIO_FR.get(scenario["id"], {}))
+            scenarios.append(item)
     rows = db.fetchall(
         "SELECT * FROM chat_messages WHERE session_id = ? AND kind = 'answer' "
         "ORDER BY id DESC LIMIT 40",
@@ -117,9 +174,15 @@ def build_scenarios(session_id: str) -> list[dict[str, Any]]:
             0,
             {
                 "id": "reply_context",
-                "label": f"Reply to {contact}",
+                "label": (
+                    f"Répondre à {contact}" if language == "fr" else f"Reply to {contact}"
+                ),
                 "icon": "send",
-                "prompt": f"Help me draft a reply to {contact}.",
+                "prompt": (
+                    f"Aide-moi à rédiger une réponse à {contact}."
+                    if language == "fr"
+                    else f"Help me draft a reply to {contact}."
+                ),
             },
         )
         break
@@ -130,7 +193,7 @@ def ensure_session(
     session_id: str | None = None, language: str | None = None
 ) -> dict[str, Any]:
     """Return a session, preserving its language unless a new one is supplied."""
-    requested = language if language in {"en", "sw", "lg"} else None
+    requested = language if language in {"en", "sw", "lg", "fr"} else None
     if session_id:
         row = db.fetchone("SELECT * FROM sessions WHERE id = ?", (session_id,))
         if row:
@@ -195,7 +258,7 @@ async def bootstrap(
         "messages": _messages(session["id"]),
         "memories": list_memories(session["id"]),
         "device": device_state(session["id"], persona),
-        "scenarios": build_scenarios(session["id"]),
+        "scenarios": build_scenarios(session["id"], session["language"]),
         "grants": consent.list_grants(session["id"]),
         "web": {
             "enabled": config.WEB_LOOKUP_ENABLED,
@@ -310,17 +373,23 @@ def _permission_required(
 ) -> dict[str, Any]:
     """Create one scoped request for the whole task and show it in the chat."""
     scopes = registry.scopes_for(plan.calls)
+    fallback_reason = (
+        "J'ai besoin de votre permission pour faire cela."
+        if language == "fr"
+        else "I need your permission to do that."
+    )
+    reason = plan.reason or fallback_reason
     request = consent.create_request(
         session_id,
         plan.task_id,
         scopes,
         plan.to_dict(),
-        plan.reason or "I need your permission to do that.",
+        reason,
     )
     message = _add_message(
         session_id,
         "assistant",
-        plan.reason or "I need your permission to do that.",
+        reason,
         "permission",
         language,
         {"request_id": request["id"]},

@@ -228,7 +228,7 @@ def ensure_user_session(user_id: str, language: str | None = None) -> dict[str, 
     One account owns one transcript. Browser-supplied session ids are checked
     against this owner in ``app._session_id`` before they are accepted.
     """
-    requested = language if language in {"en", "sw", "lg"} else None
+    requested = language if language in {"en", "sw", "lg", "fr"} else None
     row = db.fetchone(
         "SELECT * FROM sessions WHERE user_id = ? ORDER BY last_seen_at DESC LIMIT 1",
         (user_id,),

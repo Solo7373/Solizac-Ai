@@ -94,7 +94,7 @@ async def _compose_part(
     memories: list[str],
     history: list[dict[str, str]],
 ) -> ComposeResult:
-    language = language if language in {"en", "sw", "lg"} else "en"
+    language = language if language in {"en", "sw", "lg", "fr"} else "en"
     use_llm = backend is not None and getattr(backend, "name", "") in {
         "ollama",
         "gemini",
@@ -125,7 +125,7 @@ async def _compose_part(
         provided = (meta.get("provided_text") or "").strip()
         contact = meta.get("contact")
         reply_language = meta.get("reply_language") or language
-        if reply_language not in {"en", "sw", "lg"}:
+        if reply_language not in {"en", "sw", "lg", "fr"}:
             reply_language = language
         source: dict[str, Any] | None = None
         if result and result.ok:
@@ -139,6 +139,7 @@ async def _compose_part(
                 "en": "I didn't find a message to reply to. Paste the message here and I'll draft three replies.",
                 "sw": "Sikupata ujumbe wa kujibu. Bandika ujumbe hapa nikuandikie majibu matatu.",
                 "lg": "Sisobodde kufuna bubaka bwa kuddamu. Teeka obubaka wano nkuwandiikire eddamu ssatu.",
+                "fr": "Je n'ai pas trouvé de message auquel répondre. Colle le message ici et je proposerai trois réponses.",
             }[reply_language]
             return ComposeResult(text)
         drafts = None
@@ -166,6 +167,7 @@ async def _compose_part(
             "en": f"Here are three ways to reply{' to ' + contact if contact else ''}:",
             "sw": f"Hapa kuna njia tatu za kujibu{' kwa ' + contact if contact else ''}:",
             "lg": f"Wano waliwo enkola ssatu ez'okuddamu{' eri ' + contact if contact else ''}:",
+            "fr": f"Voici trois façons de répondre{' à ' + contact if contact else ''} :",
         }[reply_language]
         return ComposeResult(
             intro,
@@ -292,13 +294,19 @@ async def _compose_part(
                 "en": f"{contact['name']} — {contact.get('relationship') or 'contact'} — {contact.get('phone') or 'no number saved'}.",
                 "sw": f"{contact['name']} — {contact.get('relationship') or 'anwani'} — {contact.get('phone') or 'hakuna namba'}.",
                 "lg": f"{contact['name']} — {contact.get('relationship') or 'kontakti'} — {contact.get('phone') or 'tewali namba'}.",
+                "fr": f"{contact['name']} — {contact.get('relationship') or 'contact'} — {contact.get('phone') or 'aucun numéro enregistré'}.",
             }[language]
         else:
             lines = [
                 f"• {c['name']} — {c.get('relationship') or 'contact'} — {c.get('phone') or '—'}"
                 for c in contacts
             ]
-            header = {"en": "I found:", "sw": "Nimepata:", "lg": "Nfunye:"}[language]
+            header = {
+                "en": "I found:",
+                "sw": "Nimepata:",
+                "lg": "Nfunye:",
+                "fr": "J'ai trouvé :",
+            }[language]
             text = header + "\n" + "\n".join(lines)
         return ComposeResult(text, ui=[{"type": "open_device", "tab": "contacts"}])
 
@@ -565,7 +573,8 @@ async def compose_audio(
                 "en": "I couldn't hear any speech in that clip. Check the microphone and try again.",
                 "sw": "Sikusikia sauti yoyote kwenye kanda hiyo. Angalia maikrofoni na ujaribu tena.",
                 "lg": "Tewali ddoboozi lye nnawulidde mu kipande ekyo. Kebera maikrofoni era ogezeeko nate.",
-            }[language if language in {"en", "sw", "lg"} else "en"]
+                "fr": "Je n'ai entendu aucune parole dans cet enregistrement. Vérifie le microphone et réessaie.",
+            }[language if language in {"en", "sw", "lg", "fr"} else "en"]
         )
 
     try:

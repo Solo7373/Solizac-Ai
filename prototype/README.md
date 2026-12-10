@@ -20,9 +20,9 @@ sign-in remains available as an optional second method. On a local development
 server, the code is shown on the sign-in card so the flow can be tested before
 SMTP credentials exist; production sends real email and never shows the code.
 
-Simple greetings and small talk work out of the box in English, Swahili and
-Luganda — “hi”, “how are you?”, “thanks”, “tell me a joke”, “who are you?” and
-“goodbye” all get a natural reply without touching the device.
+Simple greetings and small talk work out of the box in English, Swahili,
+Luganda and French — “hi”, “how are you?”, “thanks”, “tell me a joke”, “who are
+you?” and “goodbye” all get a natural reply without touching the device.
 
 By default everything runs on this laptop: the phone, inbox, contacts, notes,
 alarms and calendar live in a local SQLite file, and the demo engine needs no
@@ -255,9 +255,11 @@ The full investor walkthrough is in
    and can be deleted. This is the demo's visible learning loop: no model
    download, no training run, and it works with either backend.
 
-The scenario chips use English prompts but replies follow the selected language
-(English, Swahili or Luganda). Common Swahili and Luganda commands are also
-recognized directly; see the demo script for examples.
+The scenario chips use English prompts by default and switch to French prompts
+when the interface is French; replies follow the selected language (English,
+Swahili, Luganda or French). Common Swahili, Luganda and French commands are
+also recognized directly, and French matching ignores accents so “réponds” and
+“reponds” both work. See the demo script for examples.
 
 ## Consent model
 
@@ -461,7 +463,9 @@ sage and warm stone; no bright orange or neon accents.
   quickest option but have daily sending limits; a transactional email service
   is better for a public launch. The Google OAuth consent screen is optional and
   can stay in *Testing* by adding your own account as a test user.
-- Swahili is usable for the demo intents; Luganda is a curated beta. Everything
+- French is a full-stack language: interface copy, intent matching, permission
+  reasons, scope labels, replies, dates, TTS and tests all have French variants.
+  Swahili is usable for the demo intents; Luganda is a curated beta. Everything
   outside the curated command set falls back to chat.
 - Public facts come from English Wikipedia, not a live news or weather feed.
   Wikipedia summaries are good for stable topics; they cannot answer “what is

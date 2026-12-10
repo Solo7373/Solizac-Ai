@@ -36,7 +36,7 @@ front; if the model is unavailable the demo composer takes over.
    the seeded inbox, notes, calendar, memories and consent history. It never
    touches real data. This control is local-only and is hidden in production.
 5. Leave the language menu on **EN** unless you are deliberately showing
-   Swahili or Luganda.
+   Swahili, Luganda or French.
 
 The public-facts demo (section 5) needs internet access for Wikipedia; the rest
 of the demo runs fully offline. If the laptop cannot reach Wikipedia, Solizac
@@ -239,9 +239,15 @@ Approve, and the summary comes back in Swahili. Switch to **LG** and type:
 
 > Nkube Mama.
 
-Approve, and the call confirmation is in Luganda. Common demo commands are
-recognized natively in both languages; English scenario chips also produce
-localized replies.
+Approve, and the call confirmation is in Luganda. Switch to **FR** and type:
+
+> Vérifie mes messages.
+
+The permission card itself is French — “Lire les messages”, “Juste cette fois” —
+and the approved summary uses French dates and plural rules. French commands
+also work without accents, e.g. “Verifie mes messages”. Common demo commands are
+recognized natively in all three languages; scenario chips follow the selected
+language and produce localized replies.
 
 ## 9. Close (30 seconds)
 
@@ -291,7 +297,8 @@ cloud backend.
 
 - All device data and actions are simulated in SQLite; no real phone or inbox
   is connected in this prototype.
-- Luganda is a curated beta for the demo intents, not free-form generation.
+- French is supported end to end. Luganda is a curated beta for the demo intents,
+  not free-form generation.
 - Public-facts lookups (Wikipedia) are automatic for simple public questions,
   including president/age follow-ups and general “why/what/how” topics; personal
   or private questions are refused before any lookup, and answers are cited with

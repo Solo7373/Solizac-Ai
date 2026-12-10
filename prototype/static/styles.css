@@ -1274,6 +1274,30 @@ body:not(.authed) .app-shell { display: none; }
   text-align: center;
 }
 
+/* Compact language switch for the sign-in card: the topbar menu is only
+   reachable after authentication, so the gate needs its own control. */
+.auth-lang {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 12px;
+}
+.auth-lang button {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  padding: 4px 10px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.auth-lang button.active {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
 .mic-banner {
   display: flex; align-items: center; gap: 8px;
   margin: 8px 12px 0;

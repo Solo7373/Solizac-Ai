@@ -109,6 +109,13 @@ def create_request(
     return get_request(request_id) or {}
 
 
+def _session_language(session_id: str) -> str:
+    """Resolve the language for server-provided UI copy (consent cards, grants)."""
+    row = db.fetchone("SELECT language FROM sessions WHERE id = ?", (session_id,))
+    language = (row or {}).get("language") or "en"
+    return language if language in {"en", "sw", "lg", "fr"} else "en"
+
+
 def get_request(request_id: str) -> dict[str, Any] | None:
     row = db.fetchone("SELECT * FROM permission_requests WHERE id = ?", (request_id,))
     if not row:
@@ -119,7 +126,9 @@ def get_request(request_id: str) -> dict[str, Any] | None:
         "session_id": row["session_id"],
         "task_id": row["task_id"],
         "reason": row["reason"],
-        "scopes": scopes.describe(db.jload(row["scopes_json"], [])),
+        "scopes": scopes.describe(
+            db.jload(row["scopes_json"], []), _session_language(row["session_id"])
+        ),
         "scope_ids": db.jload(row["scopes_json"], []),
         "plan": plan,
         "preview": (plan.get("meta") or {}).get("preview"),
@@ -219,14 +228,14 @@ def consume_task_grants(session_id: str, task_id: str) -> None:
 
 def list_grants(session_id: str) -> list[dict[str, Any]]:
     rows = _active_grants(session_id)
+    language = _session_language(session_id)
     out = []
     for row in rows:
-        meta = scopes.SCOPES.get(row["scope"], {})
         out.append(
             {
                 "id": row["id"],
                 "scope": row["scope"],
-                "label": meta.get("label", row["scope"]),
+                "label": scopes.label_for(row["scope"], language),
                 "mode": row["mode"],
                 "expires_at": row.get("expires_at"),
                 "task_id": row.get("task_id"),

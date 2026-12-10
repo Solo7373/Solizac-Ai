@@ -63,7 +63,7 @@
       <div class="auth-actions" id="authActions" hidden>
         <!-- Step 1: the address that will own this personal workspace. -->
         <form class="auth-form" id="emailForm" novalidate>
-          <label class="auth-label" for="emailInput">Your email</label>
+          <label class="auth-label" for="emailInput" data-i18n="auth.emailLabel">Your email</label>
           <input
             class="auth-input"
             id="emailInput"
@@ -75,7 +75,7 @@
             maxlength="254"
             required
           >
-          <button class="auth-primary" id="emailStartBtn" type="submit">
+          <button class="auth-primary" id="emailStartBtn" type="submit" data-i18n="auth.emailButton">
             Email me a code
           </button>
         </form>
@@ -83,9 +83,10 @@
         <!-- Step 2: the one-time code proves control of that address. -->
         <form class="auth-form" id="codeForm" hidden novalidate>
           <p class="auth-hint">
-            I sent a six-digit code to <strong id="codeTarget"></strong>.
+            <span data-i18n="auth.codeSentPrefix">I sent a six-digit code to</span>
+            <strong id="codeTarget"></strong>.
           </p>
-          <label class="auth-label" for="codeInput">Verification code</label>
+          <label class="auth-label" for="codeInput" data-i18n="auth.codeLabel">Verification code</label>
           <input
             class="auth-input auth-code"
             id="codeInput"
@@ -99,21 +100,21 @@
             required
           >
           <p class="auth-debug" id="codeHint" hidden></p>
-          <button class="auth-primary" id="codeVerifyBtn" type="submit">
+          <button class="auth-primary" id="codeVerifyBtn" type="submit" data-i18n="auth.verify">
             Verify code
           </button>
-          <button class="auth-link" id="codeResendBtn" type="button">
+          <button class="auth-link" id="codeResendBtn" type="button" data-i18n="auth.resend">
             Send another code
           </button>
-          <button class="auth-link auth-link-quiet" id="codeBackBtn" type="button">
+          <button class="auth-link auth-link-quiet" id="codeBackBtn" type="button" data-i18n="auth.otherEmail">
             Use a different email
           </button>
         </form>
 
         <!-- Step 3: the custom name used for "Hi Solomon," on the dashboard. -->
         <form class="auth-form" id="nameForm" hidden novalidate>
-          <p class="auth-hint">You're verified. What should I call you?</p>
-          <label class="auth-label" for="nameInput">Your name</label>
+          <p class="auth-hint" data-i18n="auth.nameHint">You're verified. What should I call you?</p>
+          <label class="auth-label" for="nameInput" data-i18n="auth.nameLabel">Your name</label>
           <input
             class="auth-input"
             id="nameInput"
@@ -122,18 +123,19 @@
             autocomplete="name"
             maxlength="80"
             placeholder="e.g. Solomon"
+            data-i18n-placeholder="auth.namePlaceholder"
             required
           >
-          <button class="auth-primary" id="nameSubmitBtn" type="submit">
+          <button class="auth-primary" id="nameSubmitBtn" type="submit" data-i18n="auth.create">
             Create my account
           </button>
-          <button class="auth-link auth-link-quiet" id="nameBackBtn" type="button">
+          <button class="auth-link auth-link-quiet" id="nameBackBtn" type="button" data-i18n="auth.startOver">
             Start over
           </button>
         </form>
 
         <div class="auth-alt" id="authAlt" hidden>
-          <span class="auth-divider"><span>or</span></span>
+          <span class="auth-divider"><span data-i18n="auth.or">or</span></span>
           <a class="auth-google" id="googleSignIn" href="/auth/google/start">
             <svg class="google-mark" viewBox="0 0 48 48" aria-hidden="true">
               <path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.7-2.1 5-4.4 6.6v5.5h7.1c4.2-3.8 6.6-9.5 6.6-16.1z"/>
@@ -141,18 +143,24 @@
               <path fill="#FBBC05" d="M11.6 28.1c-.5-1.4-.8-2.8-.8-4.3s.3-2.9.8-4.3v-5.7H4.3A22 22 0 0 0 2 23.8c0 3.6.9 6.9 2.3 9.9l7.3-5.6z"/>
               <path fill="#EA4335" d="M24 9.5c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3C35 2.9 30 1 24 1 15.3 1 7.9 5.9 4.3 13.8l7.3 5.7C13.3 14.3 18.2 9.5 24 9.5z"/>
             </svg>
-            <span>Continue with Google</span>
+            <span data-i18n="auth.google">Continue with Google</span>
           </a>
-          <button class="auth-dev" id="devSignIn" type="button" hidden>
+          <button class="auth-dev" id="devSignIn" type="button" hidden data-i18n="auth.dev">
             Continue locally (dev)
           </button>
         </div>
       </div>
       <p class="auth-error" id="authError" role="alert" hidden></p>
-      <p class="auth-fine" id="authFine" hidden>
+      <p class="auth-fine" id="authFine" hidden data-i18n="auth.fine">
         No password. Your account is created after a verified sign-in, and every
         chat stays in your own workspace.
       </p>
+      <!-- The topbar language menu only exists after sign-in; this keeps the
+           sign-in screen usable in French before that. -->
+      <div class="auth-lang" id="authLang" role="group" aria-label="Language">
+        <button type="button" data-lang="en">EN</button>
+        <button type="button" data-lang="fr">FR</button>
+      </div>
     </div>
   </section>
 
@@ -160,12 +168,12 @@
     <header class="topbar">
       <div class="topbar-left">
         <!-- Small screens reveal this button; the sidebar becomes a drawer. -->
-        <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">
+        <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar" data-i18n-aria-label="nav.openMenu">
           <svg class="icon"><use href="#i-menu"></use></svg>
         </button>
-        <button class="workspace-btn" id="deviceBtn" aria-label="Open workspace" title="Workspace">
+        <button class="workspace-btn" id="deviceBtn" aria-label="Open workspace" title="Workspace" data-i18n-aria-label="side.openWorkspace" data-i18n-title="nav.workspace">
           <svg class="icon icon-sm"><use href="#i-grid"></use></svg>
-          <span class="workspace-btn-label">Workspace</span>
+          <span class="workspace-btn-label" data-i18n="nav.workspace">Workspace</span>
         </button>
         <div class="brand" aria-label="Solizac AI">
           <span class="wordmark">solizac</span><span class="brand-ai">ai</span>
@@ -182,7 +190,7 @@
       </div>
 
       <div class="topbar-right">
-        <button class="icon-btn" id="themeBtn" aria-label="Switch to dark mode" title="Dark mode">
+        <button class="icon-btn" id="themeBtn" aria-label="Switch to dark mode" title="Dark mode" data-i18n-aria-label="nav.darkMode" data-i18n-title="nav.darkShort">
           <svg class="icon theme-icon-light"><use href="#i-moon"></use></svg>
           <svg class="icon theme-icon-dark"><use href="#i-sun"></use></svg>
         </button>
@@ -196,10 +204,10 @@
           <button data-lang="lg"><span>Luganda</span><em>LG · beta</em></button>
           <button data-lang="fr"><span>Français</span><em>FR</em></button>
         </div>
-        <button class="icon-btn" id="trustBtn" aria-label="Open trust center" title="Trust center">
+        <button class="icon-btn" id="trustBtn" aria-label="Open trust center" title="Trust center" data-i18n-aria-label="side.openTrust" data-i18n-title="nav.trust">
           <svg class="icon"><use href="#i-shield"></use></svg>
         </button>
-        <button class="icon-btn" id="signOutBtn" aria-label="Sign out" title="Sign out" hidden>
+        <button class="icon-btn" id="signOutBtn" aria-label="Sign out" title="Sign out" hidden data-i18n-aria-label="nav.signOut" data-i18n-title="nav.signOut">
           <svg class="icon"><use href="#i-logout"></use></svg>
         </button>
       </div>
@@ -209,42 +217,42 @@
     <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
 
     <div class="layout">
-      <aside class="sidebar" id="sidebar" aria-label="About Solizac">
+      <aside class="sidebar" id="sidebar" aria-label="About Solizac" data-i18n-aria-label="nav.about">
         <div class="sidebar-drawer-head">
-          <span class="sidebar-drawer-title">Menu</span>
-          <button class="icon-btn" id="sidebarCloseBtn" type="button" aria-label="Close menu">
+          <span class="sidebar-drawer-title" data-i18n="nav.menu">Menu</span>
+          <button class="icon-btn" id="sidebarCloseBtn" type="button" aria-label="Close menu" data-i18n-aria-label="nav.closeMenu">
             <svg class="icon"><use href="#i-x"></use></svg>
           </button>
         </div>
         <section class="side-card">
-          <p class="side-kicker">Your assistant</p>
-          <h2>Hi, I'm Solizac 👋</h2>
-          <p>I chat, remember what you choose, help you think and draft. I can also read a document, image or voice note when you ask — and I ask before anything goes to a cloud model.</p>
-          <span class="side-note">Runs in your browser — no install.</span>
+          <p class="side-kicker" data-i18n="side.assistant">Your assistant</p>
+          <h2 data-i18n="side.hi">Hi, I'm Solizac 👋</h2>
+          <p data-i18n="side.intro">I chat, remember what you choose, help you think and draft. I can also read a document, image or voice note when you ask — and I ask before anything goes to a cloud model.</p>
+          <span class="side-note" data-i18n="side.note">Runs in your browser — no install.</span>
         </section>
         <section class="side-card">
-          <p class="side-kicker">Trust by design</p>
+          <p class="side-kicker" data-i18n="side.trustKicker">Trust by design</p>
           <ul class="side-list">
-            <li><svg class="icon icon-sm"><use href="#i-lock"></use></svg> Permission cards before any workspace action</li>
-            <li><svg class="icon icon-sm"><use href="#i-globe"></use></svg> Only short public questions leave your browser</li>
-            <li><svg class="icon icon-sm"><use href="#i-shield"></use></svg> Local audit trail, revocable grants</li>
+            <li><svg class="icon icon-sm"><use href="#i-lock"></use></svg> <span data-i18n="side.permCards">Permission cards before any workspace action</span></li>
+            <li><svg class="icon icon-sm"><use href="#i-globe"></use></svg> <span data-i18n="side.public">Only short public questions leave your browser</span></li>
+            <li><svg class="icon icon-sm"><use href="#i-shield"></use></svg> <span data-i18n="side.audit">Local audit trail, revocable grants</span></li>
           </ul>
-          <button class="side-link" id="sideWorkspaceBtn">Open workspace <svg class="icon icon-sm"><use href="#i-arrow"></use></svg></button>
-          <button class="side-link" id="sideTrustBtn">Open Trust Center <svg class="icon icon-sm"><use href="#i-arrow"></use></svg></button>
+          <button class="side-link" id="sideWorkspaceBtn"><span data-i18n="side.openWorkspace">Open workspace</span> <svg class="icon icon-sm"><use href="#i-arrow"></use></svg></button>
+          <button class="side-link" id="sideTrustBtn"><span data-i18n="side.openTrust">Open Trust Center</span> <svg class="icon icon-sm"><use href="#i-arrow"></use></svg></button>
         </section>
         <p class="side-footer">
           <svg class="icon icon-sm"><use href="#i-lock"></use></svg>
-          Private to your account · you choose what leaves your browser
+          <span data-i18n="side.footer">Private to your account · you choose what leaves your browser</span>
         </p>
       </aside>
 
       <main class="main-col">
-        <div class="chat" id="chat" role="log" aria-live="polite" aria-label="Conversation"></div>
+        <div class="chat" id="chat" role="log" aria-live="polite" aria-label="Conversation" data-i18n-aria-label="nav.conversation"></div>
 
-        <section class="scenario-strip" aria-label="Demo scenarios">
+        <section class="scenario-strip" aria-label="Demo scenarios" data-i18n-aria-label="composer.scenarios">
           <div class="scenario-head">
-            <span>Try a scenario</span>
-            <span class="scenario-hint">demo data</span>
+            <span data-i18n="composer.tryScenario">Try a scenario</span>
+            <span class="scenario-hint" data-i18n="composer.demoData">demo data</span>
           </div>
           <div class="scenarios" id="scenarios"></div>
         </section>
@@ -252,18 +260,18 @@
         <footer class="composer-shell">
           <div class="mic-banner" id="micBanner" role="alert" hidden>
             <svg class="icon icon-sm"><use href="#i-mic"></use></svg>
-            <span id="micBannerText">Microphone access is needed for voice.</span>
-            <button type="button" class="mic-retry" id="micRetryBtn">Try again</button>
-            <button type="button" class="mic-dismiss" id="micDismissBtn" aria-label="Dismiss microphone message">×</button>
+            <span id="micBannerText" data-i18n="mic.needed">Microphone access is needed for voice.</span>
+            <button type="button" class="mic-retry" id="micRetryBtn" data-i18n="mic.retry">Try again</button>
+            <button type="button" class="mic-dismiss" id="micDismissBtn" aria-label="Dismiss microphone message" data-i18n-aria-label="mic.dismiss">×</button>
           </div>
           <div class="attach-tray" id="attachTray" hidden>
             <div class="attach-chip">
               <span class="attach-icon"><svg class="icon"><use id="attachIconUse" href="#i-file"></use></svg></span>
               <span class="attach-copy">
-                <strong id="attachName">Document</strong>
-                <em id="attachMeta">Local text only · deleted after analysis window</em>
+                <strong id="attachName" data-i18n="attach.document">Document</strong>
+                <em id="attachMeta" data-i18n="attach.metaDefault">Local text only · deleted after analysis window</em>
               </span>
-              <button class="attach-remove" id="attachRemove" aria-label="Remove attachment">
+              <button class="attach-remove" id="attachRemove" aria-label="Remove attachment" data-i18n-aria-label="attach.remove">
                 <svg class="icon"><use href="#i-x"></use></svg>
               </button>
             </div>
@@ -273,17 +281,17 @@
             </label>
           </div>
           <div class="composer">
-            <button class="icon-btn attach-btn" id="attachBtn" type="button" aria-label="Attach a document" title="Attach a document">
+            <button class="icon-btn attach-btn" id="attachBtn" type="button" aria-label="Attach a document" title="Attach a document" data-i18n-aria-label="composer.attach" data-i18n-title="composer.attach">
               <svg class="icon"><use href="#i-paperclip"></use></svg>
             </button>
-            <button class="icon-btn mic-btn" id="micBtn" type="button" aria-label="Record a voice note" title="Record a voice note">
+            <button class="icon-btn mic-btn" id="micBtn" type="button" aria-label="Record a voice note" title="Record a voice note" data-i18n-aria-label="composer.voiceNote" data-i18n-title="composer.voiceNote">
               <svg class="icon"><use href="#i-mic"></use></svg>
             </button>
-            <input id="input" type="text" autocomplete="off" placeholder="Ask Solizac anything…" aria-label="Message" />
-            <button class="icon-btn voice-btn" id="voiceCallBtn" type="button" aria-label="Start a voice call with Solizac" title="Voice call with Solizac">
+            <input id="input" type="text" autocomplete="off" placeholder="Ask Solizac anything…" aria-label="Message" data-i18n-aria-label="composer.message" />
+            <button class="icon-btn voice-btn" id="voiceCallBtn" type="button" aria-label="Start a voice call with Solizac" title="Voice call with Solizac" data-i18n-aria-label="composer.voiceCall" data-i18n-title="composer.voiceCallTitle">
               <svg class="icon"><use href="#i-voice"></use></svg>
             </button>
-            <button class="send-btn" id="sendBtn" aria-label="Send message">
+            <button class="send-btn" id="sendBtn" aria-label="Send message" data-i18n-aria-label="composer.send">
               <svg class="icon"><use href="#i-arrow"></use></svg>
             </button>
             <input id="fileInput" type="file" accept=".txt,.md,.markdown,.csv,.tsv,.json,.log,.yaml,.yml,.toml,.ini,.xml,.html,.htm,.pdf,.docx,.png,.jpg,.jpeg,.webp,.gif,.bmp,.mp3,.wav,.m4a,.ogg,.flac,.aac" hidden />
@@ -300,17 +308,17 @@
     <div class="sheet-panel">
       <header class="sheet-head">
         <div>
-          <p class="sheet-kicker">Transparency</p>
-          <h2 id="trustTitle">Trust Center</h2>
+          <p class="sheet-kicker" data-i18n="sheet.transparency">Transparency</p>
+          <h2 id="trustTitle" data-i18n="sheet.trust">Trust Center</h2>
         </div>
-        <button class="icon-btn sheet-close" data-close="trustSheet" aria-label="Close trust center">
+        <button class="icon-btn sheet-close" data-close="trustSheet" aria-label="Close trust center" data-i18n-aria-label="sheet.closeTrust">
           <svg class="icon"><use href="#i-x"></use></svg>
         </button>
       </header>
       <div class="tabs" id="trustTabs" role="tablist">
-        <button class="tab active" data-trust-tab="audit" role="tab">Audit</button>
-        <button class="tab" data-trust-tab="access" role="tab">Access</button>
-        <button class="tab" data-trust-tab="memory" role="tab">Memory</button>
+        <button class="tab active" data-trust-tab="audit" role="tab" data-i18n="tab.audit">Audit</button>
+        <button class="tab" data-trust-tab="access" role="tab" data-i18n="tab.access">Access</button>
+        <button class="tab" data-trust-tab="memory" role="tab" data-i18n="tab.memory">Memory</button>
       </div>
       <div class="sheet-body" id="trustBody"></div>
     </div>
@@ -321,20 +329,20 @@
     <div class="sheet-panel">
       <header class="sheet-head">
         <div>
-          <p class="sheet-kicker">Your workspace · demo data only</p>
-          <h2 id="deviceTitle">Your workspace</h2>
+          <p class="sheet-kicker" data-i18n="sheet.workspaceKicker">Your workspace · demo data only</p>
+          <h2 id="deviceTitle" data-i18n="sheet.workspace">Your workspace</h2>
         </div>
-        <button class="icon-btn sheet-close" data-close="deviceSheet" aria-label="Close workspace">
+        <button class="icon-btn sheet-close" data-close="deviceSheet" aria-label="Close workspace" data-i18n-aria-label="sheet.closeWorkspace">
           <svg class="icon"><use href="#i-x"></use></svg>
         </button>
       </header>
       <div class="tabs" id="deviceTabs" role="tablist">
-        <button class="tab active" data-device-tab="inbox" role="tab">Inbox</button>
-        <button class="tab" data-device-tab="sent" role="tab">Sent</button>
-        <button class="tab" data-device-tab="notes" role="tab">Notes</button>
-        <button class="tab" data-device-tab="alarms" role="tab">Reminders</button>
-        <button class="tab" data-device-tab="calendar" role="tab">Calendar</button>
-        <button class="tab" data-device-tab="contacts" role="tab">Contacts</button>
+        <button class="tab active" data-device-tab="inbox" role="tab" data-i18n="tab.inbox">Inbox</button>
+        <button class="tab" data-device-tab="sent" role="tab" data-i18n="tab.sent">Sent</button>
+        <button class="tab" data-device-tab="notes" role="tab" data-i18n="tab.notes">Notes</button>
+        <button class="tab" data-device-tab="alarms" role="tab" data-i18n="tab.alarms">Reminders</button>
+        <button class="tab" data-device-tab="calendar" role="tab" data-i18n="tab.calendar">Calendar</button>
+        <button class="tab" data-device-tab="contacts" role="tab" data-i18n="tab.contacts">Contacts</button>
       </div>
       <div class="sheet-body" id="deviceBody"></div>
     </div>
@@ -343,11 +351,11 @@
   <!-- Demo call / Solizac voice call -->
   <section class="call-overlay" id="callOverlay" aria-hidden="true">
     <div class="call-top">
-      <span class="sim-pill" id="callPill">Demo call</span>
+      <span class="sim-pill" id="callPill" data-i18n="call.demo">Demo call</span>
     </div>
     <div class="call-avatar" id="callAvatar">M</div>
     <h2 id="callName">Mama</h2>
-    <p id="callStatus" class="call-status">Calling…</p>
+    <p id="callStatus" class="call-status" data-i18n="call.calling">Calling…</p>
     <p id="callNumber" class="call-number"></p>
     <p class="call-transcript" id="callTranscript" hidden></p>
     <label class="call-consent" id="callConsentRow" hidden>
@@ -355,14 +363,14 @@
       <span id="callConsentText">Allow Solizac to transcribe this call. Audio is deleted after the analysis window.</span>
     </label>
     <div class="call-actions">
-      <button class="call-talk" id="callTalkBtn" type="button" aria-label="Talk" hidden>
+      <button class="call-talk" id="callTalkBtn" type="button" aria-label="Talk" data-i18n-aria-label="call.talk" hidden>
         <svg class="icon"><use href="#i-mic"></use></svg>
       </button>
-      <button class="call-end" id="endCallBtn" aria-label="End call">
+      <button class="call-end" id="endCallBtn" aria-label="End call" data-i18n-aria-label="call.end">
         <svg class="icon"><use href="#i-phone"></use></svg>
       </button>
     </div>
-    <p class="call-note" id="callNote">No real call is placed.</p>
+    <p class="call-note" id="callNote" data-i18n="call.noReal">No real call is placed.</p>
   </section>
 
   <!-- Message draft preview: a web panel, not a messaging-app clone. -->
@@ -370,24 +378,24 @@
     <div class="draft-panel">
       <header class="draft-head">
         <div>
-          <p class="sheet-kicker">Message draft · preview only</p>
+          <p class="sheet-kicker" data-i18n="draft.kicker">Message draft · preview only</p>
           <h2 id="draftName">Amina</h2>
-          <span class="draft-channel" id="draftChannel">Message draft</span>
+          <span class="draft-channel" id="draftChannel" data-i18n="draft.channel">Message draft</span>
         </div>
-        <button class="icon-btn sheet-close" id="draftCloseBtn" aria-label="Close message draft">
+        <button class="icon-btn sheet-close" id="draftCloseBtn" aria-label="Close message draft" data-i18n-aria-label="draft.close">
           <svg class="icon"><use href="#i-x"></use></svg>
         </button>
       </header>
       <div class="draft-body" id="draftContext"></div>
       <div class="draft-composer">
-        <span class="draft-label">Draft</span>
+        <span class="draft-label" data-i18n="draft.label">Draft</span>
         <div class="draft-text" id="draftText">Type a message</div>
-        <button class="draft-send" disabled title="Sending requires a separate permission">
+        <button class="draft-send" disabled title="Sending requires a separate permission" data-i18n-title="draft.sendTitle">
           <svg class="icon"><use href="#i-send"></use></svg>
-          <span>Send needs permission</span>
+          <span data-i18n="draft.sendNeeds">Send needs permission</span>
         </button>
       </div>
-      <p class="draft-note">Nothing is sent from this preview. Approve a send action in chat when you are ready.</p>
+      <p class="draft-note" data-i18n="draft.note">Nothing is sent from this preview. Approve a send action in chat when you are ready.</p>
     </div>
   </section>
 

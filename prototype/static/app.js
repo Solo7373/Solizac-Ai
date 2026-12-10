@@ -25,6 +25,8 @@ const state = {
   pendingEmail: null,
   registrationToken: null,
   resendTimer: null,
+  resendLeft: 0,
+  authView: null,
   grants: [],
   audit: [],
   busy: false,
@@ -62,6 +64,7 @@ const sidebarMedia = window.matchMedia("(max-width: 900px)");
 const langBtn = $("#langBtn");
 const langMenu = $("#langMenu");
 const langLabel = $("#langLabel");
+const authLang = $("#authLang");
 const engineBadge = $("#engineBadge");
 const engineDot = $("#engineDot");
 const engineLabel = $("#engineLabel");
@@ -142,21 +145,422 @@ const LANG_PLACEHOLDERS = {
   en: "Ask Solizac anything…",
   sw: "Uliza Solizac chochote…",
   lg: "Buuza Solizac ekintu kyonna…",
-  fr: "Demande a Solizac quoi…",
+  fr: "Demandez à Solizac…",
 };
+
+/* --------------------------------------------------------------------- i18n
+ * The interface follows the same language switch as the assistant. Only the
+ * strings a user can see are listed here; missing keys fall back to English so
+ * a half-finished translation can never blank out a control. French is the
+ * fully translated locale; Swahili and Luganda keep the English chrome and
+ * localise the conversation itself.
+ */
+const UI_TEXT = {
+  "auth.checking": { en: "Checking your session…", fr: "Vérification de votre session…" },
+  "auth.oneMoment": { en: "One moment.", fr: "Un instant." },
+  "auth.emailLabel": { en: "Your email", fr: "Votre adresse e-mail" },
+  "auth.emailButton": { en: "Email me a code", fr: "Envoyez-moi un code" },
+  "auth.sending": { en: "Sending…", fr: "Envoi…" },
+  "auth.codeSent": { en: "I sent a six-digit code to {target}.", fr: "J'ai envoyé un code à six chiffres à {target}." },
+  "auth.codeSentPrefix": { en: "I sent a six-digit code to", fr: "J'ai envoyé un code à six chiffres à" },
+  "auth.codeLabel": { en: "Verification code", fr: "Code de vérification" },
+  "auth.verify": { en: "Verify code", fr: "Vérifier le code" },
+  "auth.checkingCode": { en: "Checking…", fr: "Vérification…" },
+  "auth.resend": { en: "Send another code", fr: "Renvoyer un code" },
+  "auth.resendIn": { en: "Send another code ({left}s)", fr: "Renvoyer un code ({left} s)" },
+  "auth.otherEmail": { en: "Use a different email", fr: "Utiliser une autre adresse" },
+  "auth.nameHint": { en: "You're verified. What should I call you?", fr: "C'est vérifié. Comment dois-je vous appeler ?" },
+  "auth.nameLabel": { en: "Your name", fr: "Votre nom" },
+  "auth.namePlaceholder": { en: "e.g. Solomon", fr: "ex. Solomon" },
+  "auth.create": { en: "Create my account", fr: "Créer mon compte" },
+  "auth.creating": { en: "Creating…", fr: "Création…" },
+  "auth.startOver": { en: "Start over", fr: "Recommencer" },
+  "auth.or": { en: "or", fr: "ou" },
+  "auth.google": { en: "Continue with Google", fr: "Continuer avec Google" },
+  "auth.dev": { en: "Continue locally (dev)", fr: "Continuer en local (dev)" },
+  "auth.fine": {
+    en: "No password. Your account is created after a verified sign-in, and every chat stays in your own workspace.",
+    fr: "Pas de mot de passe. Votre compte est créé après une connexion vérifiée, et chaque conversation reste dans votre espace personnel.",
+  },
+  "auth.welcome": { en: "Welcome to Solizac.", fr: "Bienvenue sur Solizac." },
+  "auth.subEmail": {
+    en: "No password. Tell me your email and I'll send a six-digit code.",
+    fr: "Pas de mot de passe. Donnez-moi votre e-mail et j'envoie un code à six chiffres.",
+  },
+  "auth.notReady": { en: "Sign in is not set up yet", fr: "La connexion n'est pas encore configurée" },
+  "auth.notReadySub": {
+    en: "The owner needs to add email or Google credentials.",
+    fr: "Le propriétaire doit ajouter les identifiants e-mail ou Google.",
+  },
+  "auth.unavailable": { en: "Sign in unavailable", fr: "Connexion indisponible" },
+  "auth.serverDown": { en: "The server is not answering. Please try again.", fr: "Le serveur ne répond pas. Veuillez réessayer." },
+  "auth.checkInbox": { en: "Check your inbox.", fr: "Consultez votre boîte de réception." },
+  "auth.oneLast": { en: "One last thing.", fr: "Une dernière chose." },
+  "auth.openingGoogle": { en: "Opening Google…", fr: "Ouverture de Google…" },
+  "auth.chooseAccount": { en: "Choose the account you want to use.", fr: "Choisissez le compte à utiliser." },
+  "auth.error": { en: "Something went wrong. Please try again.", fr: "Une erreur est survenue. Veuillez réessayer." },
+  "auth.debugCode": { en: "Local test code: {code}", fr: "Code de test local : {code}" },
+  "auth.useMethod": { en: "Use one of the verified sign-in methods below.", fr: "Utilisez l'une des méthodes de connexion vérifiées ci-dessous." },
+  "auth.notConfigured": { en: "Sign-in is not configured on this server yet. Add SMTP settings or Google OAuth keys.", fr: "La connexion n'est pas encore configurée sur ce serveur. Ajoutez les réglages SMTP ou les clés Google OAuth." },
+  "auth.emailMissing": { en: "Email codes aren't configured on this server yet. Use Google, or ask the owner to add SMTP settings.", fr: "Les codes par e-mail ne sont pas encore configurés sur ce serveur. Utilisez Google, ou demandez au propriétaire d'ajouter les réglages SMTP." },
+  "auth.codeExpires": { en: "I sent a six-digit code to {target}. It expires in {minutes} minutes.", fr: "J'ai envoyé un code à six chiffres à {target}. Il expire dans {minutes} minutes." },
+  "auth.enterEmail": { en: "Enter the email address you want to use.", fr: "Saisissez l'adresse e-mail que vous voulez utiliser." },
+  "auth.enterCode": { en: "Enter the six-digit code from the email.", fr: "Saisissez le code à six chiffres reçu par e-mail." },
+  "auth.requestNew": { en: "Request a new code for your email address.", fr: "Demandez un nouveau code pour votre adresse e-mail." },
+  "auth.couldNotFinish": { en: "I couldn't finish the sign-in. Please start again.", fr: "Je n'ai pas pu terminer la connexion. Veuillez recommencer." },
+  "auth.emailVerified": { en: "Your email is verified. What should I call you?", fr: "Votre e-mail est vérifié. Comment dois-je vous appeler ?" },
+  "auth.tellName": { en: "Tell me the name you want me to use.", fr: "Dites-moi le nom que je dois utiliser." },
+  "auth.expired": { en: "That verification expired. Request a new code.", fr: "Cette vérification a expiré. Demandez un nouveau code." },
+  "auth.couldNotSignOut": { en: "Couldn't sign out. Check your connection and try again.", fr: "Impossible de vous déconnecter. Vérifiez votre connexion et réessayez." },
+  "auth.couldNotReach": { en: "I couldn't reach the server.", fr: "Je n'ai pas pu joindre le serveur." },
+  "auth.signInFailed": { en: "Sign-in failed ({status}).", fr: "La connexion a échoué ({status})." },
+  "auth.checkFailed": { en: "Sign-in check failed ({status}).", fr: "La vérification de connexion a échoué ({status})." },
+  "auth.requestFailed": { en: "Request failed ({status}).", fr: "La requête a échoué ({status})." },
+  "auth.invalidValue": { en: "That value isn't valid.", fr: "Cette valeur n'est pas valide." },
+  "auth.googleNotConfigured": { en: "Google sign-in isn't configured on this server yet. Add the Google OAuth client ID and secret, then try again.", fr: "La connexion Google n'est pas encore configurée sur ce serveur. Ajoutez l'identifiant et le secret OAuth Google, puis réessayez." },
+  "auth.googleCancelled": { en: "Sign-in was cancelled. You can try again whenever you're ready.", fr: "La connexion a été annulée. Vous pouvez réessayer quand vous voulez." },
+  "auth.googleState": { en: "That sign-in link expired. Please start again.", fr: "Ce lien de connexion a expiré. Veuillez recommencer." },
+  "auth.googleFailed": { en: "Google couldn't complete the sign-in. Please try again.", fr: "Google n'a pas pu terminer la connexion. Veuillez réessayer." },
+  "auth.googleUnavailable": { en: "Google is temporarily unavailable. Please try again in a moment.", fr: "Google est temporairement indisponible. Veuillez réessayer dans un instant." },
+  "auth.rateLimited": { en: "Too many attempts. Wait a minute, then try again.", fr: "Trop de tentatives. Attendez une minute, puis réessayez." },
+
+  "nav.menu": { en: "Menu", fr: "Menu" },
+  "nav.about": { en: "About Solizac", fr: "À propos de Solizac" },
+  "nav.conversation": { en: "Conversation", fr: "Conversation" },
+  "nav.openMenu": { en: "Open menu", fr: "Ouvrir le menu" },
+  "nav.closeMenu": { en: "Close menu", fr: "Fermer le menu" },
+  "nav.workspace": { en: "Workspace", fr: "Espace" },
+  "nav.trust": { en: "Trust Center", fr: "Centre de confiance" },
+  "nav.signOut": { en: "Sign out", fr: "Se déconnecter" },
+  "nav.darkMode": { en: "Switch to dark mode", fr: "Passer en mode sombre" },
+  "nav.lightMode": { en: "Switch to light mode", fr: "Passer en mode clair" },
+  "nav.darkShort": { en: "Dark mode", fr: "Mode sombre" },
+  "nav.lightShort": { en: "Light mode", fr: "Mode clair" },
+  "app.title": { en: "Solizac AI — your day, sorted", fr: "Solizac AI — votre journée, organisée" },
+  "engine.demo": { en: "Demo engine", fr: "Moteur démo" },
+  "engine.fallback": { en: "Demo fallback", fr: "Repli démo" },
+  "engine.model": { en: "Model", fr: "Modèle" },
+  "engine.status": { en: "Engine status", fr: "État du moteur" },
+
+  "side.assistant": { en: "Your assistant", fr: "Votre assistant" },
+  "side.hi": { en: "Hi, I'm Solizac 👋", fr: "Bonjour, je suis Solizac 👋" },
+  "side.intro": {
+    en: "I chat, remember what you choose, help you think and draft. I can also read a document, image or voice note when you ask — and I ask before anything goes to a cloud model.",
+    fr: "Je discute, je retiens ce que vous choisissez, je vous aide à réfléchir et à rédiger. Je peux aussi lire un document, une image ou une note vocale sur demande — et je demande toujours avant d'envoyer quoi que ce soit à un modèle cloud.",
+  },
+  "side.note": { en: "Runs in your browser — no install.", fr: "Fonctionne dans votre navigateur — aucune installation." },
+  "side.trustKicker": { en: "Trust by design", fr: "La confiance par conception" },
+  "side.permCards": { en: "Permission cards before any workspace action", fr: "Des cartes de permission avant chaque action" },
+  "side.public": { en: "Only short public questions leave your browser", fr: "Seules de courtes questions publiques quittent votre navigateur" },
+  "side.audit": { en: "Local audit trail, revocable grants", fr: "Journal d'audit local, autorisations révocables" },
+  "side.openWorkspace": { en: "Open workspace", fr: "Ouvrir l'espace de travail" },
+  "side.openTrust": { en: "Open Trust Center", fr: "Ouvrir le Centre de confiance" },
+  "side.footer": { en: "Private to your account · you choose what leaves your browser", fr: "Privé pour votre compte · vous choisissez ce qui quitte votre navigateur" },
+
+  "composer.attach": { en: "Attach a document", fr: "Joindre un document" },
+  "composer.voiceNote": { en: "Record a voice note", fr: "Enregistrer une note vocale" },
+  "composer.message": { en: "Message", fr: "Message" },
+  "composer.voiceCall": { en: "Start a voice call with Solizac", fr: "Démarrer un appel vocal avec Solizac" },
+  "composer.voiceCallTitle": { en: "Voice call with Solizac", fr: "Appel vocal avec Solizac" },
+  "composer.send": { en: "Send message", fr: "Envoyer le message" },
+  "composer.tryScenario": { en: "Try a scenario", fr: "Essayez un scénario" },
+  "composer.scenarios": { en: "Demo scenarios", fr: "Scénarios de démo" },
+  "composer.demoData": { en: "demo data", fr: "données de démo" },
+  "mic.needed": { en: "Microphone access is needed for voice.", fr: "L'accès au microphone est nécessaire pour la voix." },
+  "mic.retry": { en: "Try again", fr: "Réessayer" },
+  "mic.dismiss": { en: "Dismiss microphone message", fr: "Masquer le message du microphone" },
+  "mic.notFound": { en: "No microphone was found in this browser.", fr: "Aucun microphone n'a été trouvé dans ce navigateur." },
+  "mic.busy": { en: "The microphone is busy in another app. Close it, then try again.", fr: "Le microphone est utilisé par une autre application. Fermez-la, puis réessayez." },
+  "mic.recordNeeded": { en: "Microphone access is needed to record a voice note.", fr: "L'accès au microphone est nécessaire pour enregistrer une note vocale." },
+  "mic.cannotRecord": { en: "This browser cannot record audio. Try Chrome, Edge or Safari over HTTPS.", fr: "Ce navigateur ne peut pas enregistrer l'audio. Essayez Chrome, Edge ou Safari en HTTPS." },
+  "mic.insecure": { en: "Voice needs a secure page. Open Solizac over HTTPS (or localhost) and try again.", fr: "La voix nécessite une page sécurisée. Ouvrez Solizac en HTTPS (ou sur localhost) et réessayez." },
+  "mic.cannotStart": { en: "This browser cannot start the microphone.", fr: "Ce navigateur ne peut pas démarrer le microphone." },
+  "mic.blocked": { en: "Microphone is blocked. Allow it in your browser's site settings, then try again.", fr: "Le microphone est bloqué. Autorisez-le dans les réglages du site, puis réessayez." },
+  "mic.nothingRecording": { en: "Nothing is recording.", fr: "Aucun enregistrement n'est en cours." },
+  "mic.emptyRecording": { en: "The recording was empty.", fr: "L'enregistrement est vide." },
+  "attach.convertUnavailable": { en: "Audio conversion is not available in this browser.", fr: "La conversion audio n'est pas disponible dans ce navigateur." },
+  "attach.document": { en: "Document", fr: "Document" },
+  "attach.voiceNote": { en: "Voice note", fr: "Note vocale" },
+  "attach.image": { en: "Image", fr: "Image" },
+  "attach.metaDefault": { en: "Local text only · deleted after analysis window", fr: "Texte local uniquement · supprimé après la fenêtre d'analyse" },
+  "attach.limit": { en: "limit {limit}", fr: "limite {limit}" },
+  "attach.deletedAfter": { en: "deleted after {minutes} min", fr: "supprimé après {minutes} min" },
+  "attach.consentAudio": { en: "Send this recording to {provider} for transcription. It is deleted after the analysis window.", fr: "Envoyer cet enregistrement à {provider} pour transcription. Il est supprimé après la fenêtre d'analyse." },
+  "attach.consentImage": { en: "Send this image to {provider} for analysis. It is deleted after the analysis window.", fr: "Envoyer cette image à {provider} pour analyse. Elle est supprimée après la fenêtre d'analyse." },
+  "attach.consentDoc": { en: "Send the extracted text to {provider} for analysis. The original file stays on this laptop.", fr: "Envoyer le texte extrait à {provider} pour analyse. Le fichier original reste sur cet ordinateur." },
+  "attach.uploadFailed": { en: "Attachment failed ({status})", fr: "Échec de la pièce jointe ({status})" },
+  "attach.remove": { en: "Remove attachment", fr: "Retirer la pièce jointe" },
+  "attach.delete": { en: "Delete", fr: "Supprimer" },
+
+  "sheet.transparency": { en: "Transparency", fr: "Transparence" },
+  "sheet.trust": { en: "Trust Center", fr: "Centre de confiance" },
+  "sheet.closeTrust": { en: "Close trust center", fr: "Fermer le Centre de confiance" },
+  "sheet.workspaceKicker": { en: "Your workspace · demo data only", fr: "Votre espace de travail · données de démo uniquement" },
+  "sheet.workspace": { en: "Your workspace", fr: "Votre espace de travail" },
+  "sheet.closeWorkspace": { en: "Close workspace", fr: "Fermer l'espace de travail" },
+  "tab.audit": { en: "Audit", fr: "Audit" },
+  "tab.access": { en: "Access", fr: "Accès" },
+  "tab.memory": { en: "Memory", fr: "Mémoire" },
+  "tab.inbox": { en: "Inbox", fr: "Boîte de réception" },
+  "tab.sent": { en: "Sent", fr: "Envoyés" },
+  "tab.notes": { en: "Notes", fr: "Notes" },
+  "tab.alarms": { en: "Reminders", fr: "Rappels" },
+  "tab.calendar": { en: "Calendar", fr: "Calendrier" },
+  "tab.contacts": { en: "Contacts", fr: "Contacts" },
+
+  "welcome.eyebrow": { en: "Local-first · permissioned", fr: "Local d'abord · avec permissions" },
+  "welcome.hi": { en: "Hi {name},", fr: "Bonjour {name}," },
+  "welcome.introDemo": {
+    en: "I can check messages, draft replies, set reminders, add notes, start a voice call, prepare a message draft — or look up simple public facts like “who is the president of Uganda?”. I look those up directly; I just never touch your real private stuff without asking.",
+    fr: "Je peux consulter des messages, rédiger des réponses, créer des rappels, ajouter des notes, lancer un appel vocal, préparer un brouillon de message — ou chercher des faits publics simples comme « qui est le président de l'Ouganda ? ». Je les cherche directement, mais je ne touche jamais à vos données privées sans demander.",
+  },
+  "welcome.intro": {
+    en: "I can think with you, remember what you choose, help draft replies, and read a document, image or voice note when you ask. Public facts can be looked up with a citation, and nothing private leaves your workspace without your consent.",
+    fr: "Je peux réfléchir avec vous, retenir ce que vous choisissez, aider à rédiger des réponses et lire un document, une image ou une note vocale sur demande. Les faits publics sont cités, et rien de privé ne quitte votre espace sans votre consentement.",
+  },
+  "welcome.ollama": { en: "Local model connected", fr: "Modèle local connecté" },
+  "welcome.gemini": { en: "Gemini teacher connected", fr: "Professeur Gemini connecté" },
+  "welcome.solizac": { en: "Solizac API connected", fr: "API Solizac connectée" },
+  "welcome.demo": {
+    en: "Demo engine · set SOLIZAC_PROVIDER=gemini or solizac for free-form chat",
+    fr: "Moteur de démo · définissez SOLIZAC_PROVIDER=gemini ou solizac pour le chat libre",
+  },
+  "welcome.there": { en: "there", fr: "vous" },
+  "source.savedCopy": { en: "saved copy", fr: "copie enregistrée" },
+  "msg.attachedImage": { en: "Attached image", fr: "Image jointe" },
+  "attach.deleted": { en: "deleted", fr: "supprimé" },
+  "attach.chars": { en: "chars", fr: "caractères" },
+
+  "perm.consent": { en: "Consent", fr: "Consentement" },
+  "perm.needed": { en: "Permission needed", fr: "Permission nécessaire" },
+  "perm.approved": { en: "Access approved", fr: "Accès approuvé" },
+  "perm.declined": { en: "Request declined", fr: "Demande refusée" },
+  "perm.denied": { en: "Denied — nothing was accessed", fr: "Refusé — rien n'a été consulté" },
+  "perm.allowedOnce": { en: "Allowed once", fr: "Autorisé une fois" },
+  "perm.allowedSession": { en: "Allowed for 15 minutes", fr: "Autorisé pendant 15 minutes" },
+  "perm.manage": { en: "Manage access", fr: "Gérer l'accès" },
+  "perm.once": { en: "Just this once", fr: "Juste cette fois" },
+  "perm.session": { en: "15 minutes", fr: "15 minutes" },
+  "perm.no": { en: "No", fr: "Non" },
+  "perm.publicQuestion": { en: "Public question", fr: "Question publique" },
+  "perm.messagePreview": { en: "Message preview", fr: "Aperçu du message" },
+  "perm.to": { en: "To: {to}", fr: "À : {to}" },
+  "perm.wikipediaOnly": { en: "Sent to Wikipedia only. No personal data.", fr: "Envoyé uniquement à Wikipédia. Aucune donnée personnelle." },
+  "perm.webFoot": {
+    en: "Only the public question is sent to Wikipedia. Your messages, contacts and personal data are not included.",
+    fr: "Seule la question publique est envoyée à Wikipédia. Vos messages, contacts et données personnelles ne sont pas inclus.",
+  },
+  "perm.localFoot": { en: "Processed on this laptop. Nothing is uploaded.", fr: "Traité sur cet ordinateur. Rien n'est téléversé." },
+  "draft.use": { en: "Use this reply", fr: "Utiliser cette réponse" },
+  "draft.replyingTo": { en: "Replying to {from}", fr: "Réponse à {from}" },
+  "draft.answering": { en: "Message being answered", fr: "Message auquel je réponds" },
+  "draft.savedCopy": { en: "saved copy", fr: "copie enregistrée" },
+
+  "primer.aria": { en: "Voice and file permissions", fr: "Permissions du micro et des fichiers" },
+  "primer.head": { en: "Before you use voice or files", fr: "Avant d'utiliser la voix ou les fichiers" },
+  "primer.mic": { en: "Microphone", fr: "Microphone" },
+  "primer.micHttps": {
+    en: "This page needs HTTPS before the browser will allow the microphone. Localhost is the only exception.",
+    fr: "Cette page doit être en HTTPS pour que le navigateur autorise le microphone. Seul localhost fait exception.",
+  },
+  "primer.micBody": {
+    en: "Only listens while you record a voice note or talk in a Solizac call. You can revoke it in your browser at any time.",
+    fr: "N'écoute que pendant l'enregistrement d'une note vocale ou un appel Solizac. Vous pouvez le révoquer à tout moment dans votre navigateur.",
+  },
+  "primer.allowMic": { en: "Allow microphone", fr: "Autoriser le microphone" },
+  "primer.files": { en: "Files & photos", fr: "Fichiers et photos" },
+  "primer.filesBody": {
+    en: "The paperclip opens your browser's file picker. Nothing is uploaded until you press send, and cloud analysis needs a separate consent tick each time.",
+    fr: "Le trombone ouvre le sélecteur de fichiers du navigateur. Rien n'est téléversé avant l'envoi, et l'analyse cloud nécessite une case de consentement à chaque fois.",
+  },
+  "primer.gotIt": { en: "Got it", fr: "Compris" },
+  "primer.notNow": { en: "Not now", fr: "Pas maintenant" },
+
+  "trust.auditToolbar": { en: "Metadata only — no message bodies, contact details or payloads.", fr: "Métadonnées uniquement — aucun contenu de message, coordonnée ou donnée transmise." },
+  "trust.export": { en: "Export", fr: "Exporter" },
+  "trust.noActivity": { en: "No activity yet. Every permission and action will appear here.", fr: "Aucune activité pour le moment. Chaque permission et action apparaîtra ici." },
+  "trust.browserPerms": { en: "Browser permissions", fr: "Permissions du navigateur" },
+  "trust.micNoteDenied": {
+    en: "The browser has blocked the microphone. Open this site's permissions in the address bar, allow the microphone, then check again.",
+    fr: "Le navigateur a bloqué le microphone. Ouvrez les permissions du site dans la barre d'adresse, autorisez le microphone, puis vérifiez à nouveau.",
+  },
+  "trust.micNoteInsecure": { en: "The microphone needs a secure page. Open Solizac over HTTPS (or localhost).", fr: "Le microphone nécessite une page sécurisée. Ouvrez Solizac en HTTPS (ou localhost)." },
+  "trust.micNoteUnsupported": { en: "This browser does not expose microphone recording. Try Chrome, Edge or Safari.", fr: "Ce navigateur n'expose pas l'enregistrement du microphone. Essayez Chrome, Edge ou Safari." },
+  "trust.micNoteOk": { en: "Used only while you record a voice note or talk in a Solizac call. The browser keeps the final say.", fr: "Utilisé uniquement pendant une note vocale ou un appel Solizac. Le navigateur garde le dernier mot." },
+  "trust.checkAgain": { en: "Check again", fr: "Vérifier à nouveau" },
+  "trust.filePicker": { en: "File picker", fr: "Sélecteur de fichiers" },
+  "trust.filesNote": {
+    en: "The paperclip opens your browser's file picker. Files are read in your browser first; nothing goes to a cloud model until you tick its consent box and press send. Files expire after the analysis window.",
+    fr: "Le trombone ouvre le sélecteur de fichiers. Les fichiers sont d'abord lus dans votre navigateur ; rien ne part vers un modèle cloud avant la case de consentement et l'envoi. Les fichiers expirent après la fenêtre d'analyse.",
+  },
+  "trust.scoped": { en: "Access is scoped, time-bounded and revocable. Revoking is immediate.", fr: "L'accès est limité, temporaire et révocable. La révocation est immédiate." },
+  "trust.noAccess": { en: "No active access. Solizac will ask again next time.", fr: "Aucun accès actif. Solizac redemandera la prochaine fois." },
+  "trust.noMemories": { en: "No memories yet. Ask Solizac to remember a preference.", fr: "Aucune mémoire pour le moment. Demandez à Solizac de retenir une préférence." },
+  "trust.memoryNote": { en: "Solizac remembers what you ask it to and the rules you teach it. Delete anything, anytime.", fr: "Solizac retient ce que vous lui demandez et les règles que vous lui apprenez. Supprimez ce que vous voulez, quand vous voulez." },
+  "trust.resetBody": {
+    en: "Reset returns the demo workspace and the consent history to the seeded example. It never touches real data.",
+    fr: "La réinitialisation remet l'espace de démo et l'historique de consentement à l'exemple initial. Elle ne touche jamais aux données réelles.",
+  },
+  "trust.reset": { en: "Reset demo data", fr: "Réinitialiser les données de démo" },
+  "trust.resetConfirm": {
+    en: "Reset the demo workspace, chat and consent history? This never touches real data.",
+    fr: "Réinitialiser l'espace de démo, la conversation et l'historique de consentement ? Cela ne touche jamais aux données réelles.",
+  },
+  "trust.revoke": { en: "Revoke", fr: "Révoquer" },
+  "trust.expires": { en: "Expires {time}", fr: "Expire à {time}" },
+  "trust.oneTime": { en: "One-time access", fr: "Accès unique" },
+  "trust.memoryDeleted": { en: "Memory deleted.", fr: "Mémoire supprimée." },
+  "trust.accessRevoked": { en: "Access revoked. I'll ask again next time.", fr: "Accès révoqué. Je redemanderai la prochaine fois." },
+  "trust.micName": { en: "Microphone", fr: "Microphone" },
+  "trust.filesName": { en: "Files & photos", fr: "Fichiers et photos" },
+  "trust.allowed": { en: "Allowed", fr: "Autorisé" },
+  "trust.grantSession": { en: "15 min", fr: "15 min" },
+  "trust.grantOnce": { en: "once", fr: "une fois" },
+  "trust.expiresAt": { en: "Expires {time}", fr: "Expire à {time}" },
+  "memory.rule": { en: "rule", fr: "règle" },
+  "memory.deleteAria": { en: "Delete memory", fr: "Supprimer la mémoire" },
+  "audit.mode": { en: "mode: {mode}", fr: "mode : {mode}" },
+  "audit.count": { en: "{count} item(s)", fr: "{count} élément(s)" },
+  "audit.error": { en: "error: {error}", fr: "erreur : {error}" },
+
+  "device.opening": { en: "Opening your workspace…", fr: "Ouverture de votre espace…" },
+  "device.none": { en: "No workspace data available.", fr: "Aucune donnée d'espace de travail disponible." },
+  "device.demoBanner": { en: "Demo workspace — these messages, notes and contacts are fictional.", fr: "Espace de démo — ces messages, notes et contacts sont fictifs." },
+  "device.unread": { en: "Unread", fr: "Non lu" },
+  "device.sent": { en: "Sent", fr: "Envoyé" },
+  "device.to": { en: "To {name}", fr: "À {name}" },
+  "device.inboxEmpty": { en: "Inbox empty.", fr: "Boîte de réception vide." },
+  "device.nothingSent": { en: "Nothing sent yet.", fr: "Rien d'envoyé pour le moment." },
+  "device.noNotes": { en: "No notes yet.", fr: "Aucune note pour le moment." },
+  "device.noReminders": { en: "No reminders set.", fr: "Aucun rappel défini." },
+  "device.nothingScheduled": { en: "Nothing scheduled.", fr: "Rien de planifié." },
+  "device.noContacts": { en: "No contacts.", fr: "Aucun contact." },
+  "device.contactFallback": { en: "contact", fr: "contact" },
+  "device.noNumber": { en: "no number", fr: "aucun numéro" },
+  "device.yourWorkspace": { en: "Your workspace", fr: "Votre espace de travail" },
+  "device.workspaceOf": { en: "{name}'s workspace", fr: "Espace de {name}" },
+  "device.minutes": { en: "{count} min", fr: "{count} min" },
+
+  "call.demo": { en: "Demo call", fr: "Appel démo" },
+  "call.solizac": { en: "Solizac voice", fr: "Voix Solizac" },
+  "call.calling": { en: "Calling…", fr: "Appel en cours…" },
+  "call.connected": { en: "Connected", fr: "Connecté" },
+  "call.connectedAt": { en: "Connected · {time}", fr: "Connecté · {time}" },
+  "call.connecting": { en: "Connecting…", fr: "Connexion…" },
+  "call.tapMic": { en: "Tap the mic to speak", fr: "Touchez le micro pour parler" },
+  "call.transcribing": { en: "Transcribing…", fr: "Transcription…" },
+  "call.listening": { en: "Listening…", fr: "Écoute…" },
+  "call.voiceToVoice": { en: "Voice to voice · in this browser", fr: "Voix à voix · dans ce navigateur" },
+  "call.noReal": { en: "No real call is placed.", fr: "Aucun appel réel n'est passé." },
+  "call.consent": { en: "Allow {provider} to transcribe this call. Audio is deleted after the analysis window.", fr: "Autoriser {provider} à transcrire cet appel. L'audio est supprimé après la fenêtre d'analyse." },
+  "call.voiceNote": { en: "Voice to voice. Nothing is recorded until you tap the mic.", fr: "Voix à voix. Rien n'est enregistré avant que vous touchiez le micro." },
+  "call.unknown": { en: "Unknown", fr: "Inconnu" },
+  "call.transcribeError": { en: "Could not transcribe the call audio.", fr: "Impossible de transcrire l'audio de l'appel." },
+  "call.tickConsent": { en: "Tick the call consent box before speaking.", fr: "Cochez la case de consentement avant de parler." },
+  "call.talk": { en: "Talk", fr: "Parler" },
+  "call.end": { en: "End call", fr: "Terminer l'appel" },
+  "draft.sendTitle": { en: "Sending requires a separate permission", fr: "L'envoi nécessite une permission distincte" },
+  "call.micNeeded": { en: "Microphone access is needed for a voice call.", fr: "L'accès au microphone est nécessaire pour un appel vocal." },
+
+  "draft.kicker": { en: "Message draft · preview only", fr: "Brouillon de message · aperçu uniquement" },
+  "draft.channel": { en: "Message draft", fr: "Brouillon de message" },
+  "draft.label": { en: "Draft", fr: "Brouillon" },
+  "draft.placeholder": { en: "Type a message", fr: "Écrivez un message" },
+  "draft.sendNeeds": { en: "Send needs permission", fr: "L'envoi nécessite une permission" },
+  "draft.note": {
+    en: "Nothing is sent from this preview. Approve a send action in chat when you are ready.",
+    fr: "Rien n'est envoyé depuis cet aperçu. Approuvez une action d'envoi dans le chat lorsque vous êtes prêt.",
+  },
+  "draft.none": { en: "No draft text yet.", fr: "Aucun texte de brouillon pour le moment." },
+  "draft.close": { en: "Close draft", fr: "Fermer le brouillon" },
+
+  "toast.repliesIn": { en: "Replies in {name}", fr: "Réponses en {name}" },
+  "toast.engineUnavailable": { en: "Engine status unavailable.", fr: "État du moteur indisponible." },
+  "toast.demoReset": { en: "Demo data reset.", fr: "Données de démo réinitialisées." },
+  "time.yesterday": { en: "Yesterday", fr: "Hier" },
+  "micstate.granted": { en: "Allowed", fr: "Autorisé" },
+  "micstate.denied": { en: "Blocked", fr: "Bloqué" },
+  "micstate.prompt": { en: "Ask when used", fr: "Demande à l'usage" },
+  "micstate.insecure": { en: "Needs HTTPS", fr: "HTTPS requis" },
+  "micstate.unsupported": { en: "Not supported", fr: "Non pris en charge" },
+  "micstate.unknown": { en: "Not checked", fr: "Non vérifié" },
+  "audit.sessionStarted": { en: "Session started", fr: "Session démarrée" },
+  "audit.permissionRequested": { en: "Permission requested", fr: "Permission demandée" },
+  "audit.permissionApproved": { en: "Permission approved", fr: "Permission approuvée" },
+  "audit.permissionDenied": { en: "Permission denied", fr: "Permission refusée" },
+  "audit.accessRevoked": { en: "Access revoked", fr: "Accès révoqué" },
+  "audit.actionCompleted": { en: "Action completed", fr: "Action terminée" },
+  "audit.actionFailed": { en: "Action failed", fr: "Action échouée" },
+  "audit.actionBlocked": { en: "Action blocked", fr: "Action bloquée" },
+  "audit.memorySaved": { en: "Memory saved", fr: "Mémoire enregistrée" },
+  "audit.memoryDeleted": { en: "Memory deleted", fr: "Mémoire supprimée" },
+  "audit.ruleLearned": { en: "Rule learned", fr: "Règle apprise" },
+  "audit.ruleDeleted": { en: "Rule deleted", fr: "Règle supprimée" },
+  "call.speaking": { en: "Speaking…", fr: "Lecture…" },
+  "call.providerSolizac": { en: "the Solizac API", fr: "l'API Solizac" },
+  "call.providerGemini": { en: "Gemini", fr: "Gemini" },
+  "call.ended": { en: "Voice call ended", fr: "Appel vocal terminé" },
+  "call.endedDemo": { en: "Call ended · demo", fr: "Appel terminé · démo" },
+  "draft.newMessage": { en: "New message", fr: "Nouveau message" },
+  "draft.noRecent": { en: "No recent messages with {name}.", fr: "Aucun message récent avec {name}." },
+  "toast.repliesReady": { en: "Three replies ready. Pick one when you're ready.", fr: "Trois réponses sont prêtes. Choisissez-en une quand vous voulez." },
+  "toast.consentTo": { en: "Sending to {provider} needs your consent.", fr: "L'envoi à {provider} nécessite votre consentement." },
+  "toast.somethingWrong": { en: "Something went wrong.", fr: "Une erreur est survenue." },
+  "toast.nothingAccessed": { en: "Nothing was accessed.", fr: "Rien n'a été consulté." },
+  "toast.approved": { en: "Approved — done.", fr: "Approuvé — terminé." },
+  "toast.recipientFirst": { en: "Tell me who this reply is for first.", fr: "Dites-moi d'abord à qui cette réponse est destinée." },
+  "toast.sentTo": { en: "Sent to {name}.", fr: "Envoyé à {name}." },
+  "toast.micAllowed": { en: "Microphone allowed. Voice notes and calls are ready.", fr: "Microphone autorisé. Les notes vocales et les appels sont prêts." },
+  "toast.voiceReady": { en: "Voice note ready — press send.", fr: "Note vocale prête — appuyez sur envoyer." },
+  "toast.voiceSaveError": { en: "Could not save the voice note.", fr: "Impossible d'enregistrer la note vocale." },
+  "toast.recording": { en: "Recording… tap the mic again to stop.", fr: "Enregistrement… touchez à nouveau le micro pour arrêter." },
+  "toast.voice60": { en: "Voice note reached 60 seconds.", fr: "La note vocale a atteint 60 secondes." },
+  "toast.consentAudio": { en: "Tick the voice-note consent box before sending this recording.", fr: "Cochez la case de consentement de la note vocale avant d'envoyer cet enregistrement." },
+  "toast.consentDoc": { en: "Tick the analysis consent box before sending this document.", fr: "Cochez la case de consentement d'analyse avant d'envoyer ce document." },
+  "toast.fileTooLarge": { en: "That file is too large. The limit is {limit}.", fr: "Ce fichier est trop volumineux. La limite est de {limit}." },
+  "toast.fileFormat": { en: "That format is not supported yet. Use a text, CSV, JSON, Markdown, HTML, PDF, Word .docx, image or audio file.", fr: "Ce format n'est pas encore pris en charge. Utilisez un fichier texte, CSV, JSON, Markdown, HTML, PDF, Word .docx, image ou audio." },
+};
+
+function t(key, vars = {}) {
+  const entry = UI_TEXT[key];
+  const template = (entry && (entry[state.language] || entry.en)) || key;
+  return template.replace(/\{(\w+)\}/g, (match, name) =>
+    Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match
+  );
+}
+
+function uiLocale() {
+  return state.language === "fr" ? "fr-FR" : state.language === "sw" ? "sw-KE" : state.language === "lg" ? "lg-UG" : "en-GB";
+}
+
+function applyStaticText() {
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  });
+  document.querySelectorAll("[data-i18n-aria-label]").forEach((el) => {
+    el.setAttribute("aria-label", t(el.dataset.i18nAriaLabel));
+  });
+  document.querySelectorAll("[data-i18n-title]").forEach((el) => {
+    el.title = t(el.dataset.i18nTitle);
+  });
+}
+
 const AUDIT_LABELS = {
-  "session.started": "Session started",
-  "permission.requested": "Permission requested",
-  "permission.approved": "Permission approved",
-  "permission.denied": "Permission denied",
-  "permission.revoked": "Access revoked",
-  "tool.completed": "Action completed",
-  "tool.failed": "Action failed",
-  "tool.denied": "Action blocked",
-  "memory.saved": "Memory saved",
-  "memory.deleted": "Memory deleted",
-  "lesson.saved": "Rule learned",
-  "lesson.deleted": "Rule deleted",
+  "session.started": "audit.sessionStarted",
+  "permission.requested": "audit.permissionRequested",
+  "permission.approved": "audit.permissionApproved",
+  "permission.denied": "audit.permissionDenied",
+  "permission.revoked": "audit.accessRevoked",
+  "tool.completed": "audit.actionCompleted",
+  "tool.failed": "audit.actionFailed",
+  "tool.denied": "audit.actionBlocked",
+  "memory.saved": "audit.memorySaved",
+  "memory.deleted": "audit.memoryDeleted",
+  "lesson.saved": "audit.ruleLearned",
+  "lesson.deleted": "audit.ruleDeleted",
 };
 
 /* --------------------------------------------------------------- helpers */
@@ -209,7 +613,7 @@ function fmtTime(iso) {
   if (!iso) return "";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return date.toLocaleTimeString(uiLocale(), { hour: "2-digit", minute: "2-digit" });
 }
 
 function fmtDay(iso) {
@@ -217,7 +621,7 @@ function fmtDay(iso) {
   if (Number.isNaN(date.getTime())) return { day: "--", month: "---" };
   return {
     day: String(date.getDate()).padStart(2, "0"),
-    month: date.toLocaleDateString([], { month: "short" }),
+    month: date.toLocaleDateString(uiLocale(), { month: "short" }),
   };
 }
 
@@ -228,8 +632,8 @@ function relDay(iso) {
   if (date.toDateString() === now.toDateString()) return fmtTime(iso);
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
-  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
-  return `${date.getDate()} ${date.toLocaleDateString([], { month: "short" })}`;
+  if (date.toDateString() === yesterday.toDateString()) return t("time.yesterday");
+  return `${date.getDate()} ${date.toLocaleDateString(uiLocale(), { month: "short" })}`;
 }
 
 function initials(name) {
@@ -260,12 +664,15 @@ function speak(text, lang, onEnd) {
   }
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(clean);
-  const voiceLang = lang === "sw" ? "sw" : lang === "lg" ? "lg" : "en";
+  // Prefer the regional voice for French so the reply reads naturally; the
+  // prefix match still accepts any installed variant (fr-FR, fr-CA, fr-BE).
+  const voiceLang = lang === "fr" ? "fr-FR" : lang === "sw" ? "sw" : lang === "lg" ? "lg" : "en";
   const voices = window.speechSynthesis.getVoices() || [];
   const voice =
     voices.find((item) => item.lang === voiceLang) ||
     voices.find((item) => item.lang && item.lang.toLowerCase().startsWith(voiceLang));
   if (voice) utterance.voice = voice;
+  utterance.lang = voiceLang;
   utterance.rate = 1;
   utterance.onend = () => { if (onEnd) onEnd(); };
   utterance.onerror = () => { if (onEnd) onEnd(); };
@@ -304,19 +711,19 @@ function cleanupRecording() {
 
 function micErrorMessage(error) {
   if (!window.isSecureContext) {
-    return "Voice needs a secure page. Open Solizac over HTTPS (or localhost) and try again.";
+    return t("mic.insecure");
   }
   const name = error && error.name;
   if (name === "NotAllowedError" || name === "SecurityError") {
-    return "Microphone is blocked. Allow it in your browser's site settings, then try again.";
+    return t("mic.blocked");
   }
   if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-    return "No microphone was found in this browser.";
+    return t("mic.notFound");
   }
   if (name === "NotReadableError" || name === "TrackStartError") {
-    return "The microphone is busy in another app. Close it, then try again.";
+    return t("mic.busy");
   }
-  return (error && error.message) || "Microphone access is needed to record a voice note.";
+  return (error && error.message) || t("mic.recordNeeded");
 }
 
 function showMicBanner(message) {
@@ -330,12 +737,12 @@ function hideMicBanner() {
 }
 
 const MIC_LABELS = {
-  granted: "Allowed",
-  denied: "Blocked",
-  prompt: "Ask when used",
-  insecure: "Needs HTTPS",
-  unsupported: "Not supported",
-  unknown: "Not checked",
+  granted: "micstate.granted",
+  denied: "micstate.denied",
+  prompt: "micstate.prompt",
+  insecure: "micstate.insecure",
+  unsupported: "micstate.unsupported",
+  unknown: "micstate.unknown",
 };
 
 async function micPermissionState() {
@@ -352,7 +759,7 @@ async function micPermissionState() {
 
 async function refreshMicPermission() {
   state.micPermission = await micPermissionState();
-  const label = MIC_LABELS[state.micPermission] || MIC_LABELS.unknown;
+  const label = t(MIC_LABELS[state.micPermission] || MIC_LABELS.unknown);
   const primerState = $("#primerMicState");
   if (primerState) primerState.textContent = label;
   if (state.trustTab === "access" && trustSheet?.classList.contains("open")) {
@@ -363,7 +770,7 @@ async function refreshMicPermission() {
 async function requestMicrophonePermission() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     state.micPermission = "unsupported";
-    const message = "This browser cannot record audio. Try Chrome, Edge or Safari over HTTPS.";
+    const message = t("mic.cannotRecord");
     showMicBanner(message);
     toast(message);
     return;
@@ -373,7 +780,7 @@ async function requestMicrophonePermission() {
     stream.getTracks().forEach((track) => track.stop());
     state.micPermission = "granted";
     hideMicBanner();
-    toast("Microphone allowed. Voice notes and calls are ready.");
+    toast(t("toast.micAllowed"));
   } catch (error) {
     const message = micErrorMessage(error);
     state.micPermission = "denied";
@@ -382,7 +789,7 @@ async function requestMicrophonePermission() {
   }
   const primerState = $("#primerMicState");
   if (primerState) {
-    primerState.textContent = MIC_LABELS[state.micPermission] || MIC_LABELS.unknown;
+    primerState.textContent = t(MIC_LABELS[state.micPermission] || MIC_LABELS.unknown);
   }
   if (state.trustTab === "access" && trustSheet?.classList.contains("open")) {
     renderTrust();
@@ -391,15 +798,13 @@ async function requestMicrophonePermission() {
 
 async function startRecording() {
   if (!window.isSecureContext) {
-    throw new Error(
-      "Voice needs a secure page. Open Solizac over HTTPS (or localhost) and try again."
-    );
+    throw new Error(t("mic.insecure"));
   }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    throw new Error("This browser cannot record audio.");
+    throw new Error(t("mic.cannotRecord"));
   }
   if (!window.MediaRecorder) {
-    throw new Error("This browser cannot record audio.");
+    throw new Error(t("mic.cannotRecord"));
   }
   let stream;
   try {
@@ -413,7 +818,7 @@ async function startRecording() {
     recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
   } catch (error) {
     stream.getTracks().forEach((track) => track.stop());
-    throw new Error("This browser cannot start the microphone.");
+    throw new Error(t("mic.cannotStart"));
   }
   hideMicBanner();
   const chunks = [];
@@ -428,7 +833,7 @@ async function startRecording() {
   recorder.start();
   state.recTimer = setTimeout(() => {
     if (!state.recording) return;
-    toast("Voice note reached 60 seconds.");
+    toast(t("toast.voice60"));
     if (state.callMode === "solizac") {
       toggleCallTalk();
     } else {
@@ -441,7 +846,7 @@ function stopRecording() {
   return new Promise((resolve, reject) => {
     const recorder = state.recorder;
     if (!recorder) {
-      reject(new Error("Nothing is recording."));
+      reject(new Error(t("mic.nothingRecording")));
       return;
     }
     recorder.addEventListener("stop", () => {
@@ -449,7 +854,7 @@ function stopRecording() {
       const blob = new Blob(state.recChunks, { type: mime });
       cleanupRecording();
       if (!blob.size) {
-        reject(new Error("The recording was empty."));
+        reject(new Error(t("mic.emptyRecording")));
         return;
       }
       resolve(blob);
@@ -483,7 +888,7 @@ function writeAscii(view, offset, text) {
 
 async function blobToWav(blob) {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
-  if (!AudioCtx) throw new Error("Audio conversion is not available in this browser.");
+  if (!AudioCtx) throw new Error(t("attach.convertUnavailable"));
   const ctx = new AudioCtx();
   try {
     const audio = await ctx.decodeAudioData(await blob.arrayBuffer());
@@ -558,31 +963,29 @@ function markPermissionPrimerSeen() {
 function permissionPrimerHtml() {  if (!state.user) return "";
   const key = `solizac.permissions.${state.user.id}`;
   if (localStorage.getItem(key) === "1") return "";
-  const label = MIC_LABELS[state.micPermission] || MIC_LABELS.unknown;
+  const label = t(MIC_LABELS[state.micPermission] || MIC_LABELS.unknown);
   const blocked = !window.isSecureContext;
   return `
-    <section class="permission-primer" aria-label="Voice and file permissions">
+    <section class="permission-primer" aria-label="${t("primer.aria")}">
       <div class="pp-head">
         ${icon("shield")}
-        <strong>Before you use voice or files</strong>
+        <strong>${t("primer.head")}</strong>
       </div>
       <div class="pp-row">
         <div class="pp-copy">
-          <strong>Microphone <span class="perm-state" id="primerMicState">${esc(label)}</span></strong>
-          <p>${blocked
-            ? "This page needs HTTPS before the browser will allow the microphone. Localhost is the only exception."
-            : "Only listens while you record a voice note or talk in a Solizac call. You can revoke it in your browser at any time."}</p>
+          <strong>${t("primer.mic")} <span class="perm-state" id="primerMicState">${esc(label)}</span></strong>
+          <p>${blocked ? t("primer.micHttps") : t("primer.micBody")}</p>
         </div>
-        <button class="small-btn" type="button" data-mic-permit ${blocked ? "disabled" : ""}>Allow microphone</button>
+        <button class="small-btn" type="button" data-mic-permit ${blocked ? "disabled" : ""}>${t("primer.allowMic")}</button>
       </div>
       <div class="pp-row">
         <div class="pp-copy">
-          <strong>Files &amp; photos</strong>
-          <p>The paperclip opens your browser's file picker. Nothing is uploaded until you press send, and cloud analysis needs a separate consent tick each time.</p>
+          <strong>${t("primer.files")}</strong>
+          <p>${t("primer.filesBody")}</p>
         </div>
-        <button class="small-btn" type="button" data-dismiss-primer>Got it</button>
+        <button class="small-btn" type="button" data-dismiss-primer>${t("primer.gotIt")}</button>
       </div>
-      <button class="pp-dismiss" type="button" data-dismiss-primer>Not now</button>
+      <button class="pp-dismiss" type="button" data-dismiss-primer>${t("primer.notNow")}</button>
     </section>`;
 }
 
@@ -592,26 +995,19 @@ function welcomeHtml() {
     state.user?.name?.split(" ")[0] ||
     state.persona?.short_name ||
     state.persona?.name?.split(" ")[0] ||
-    "there";
+    t("welcome.there");
   const engineNote = state.backend?.name === "ollama"
-    ? `<span class="welcome-note">${icon("check")} Local model connected</span>`
+    ? `<span class="welcome-note">${icon("check")} ${t("welcome.ollama")}</span>`
     : state.backend?.name === "gemini"
-      ? `<span class="welcome-note">${icon("check")} Gemini teacher connected</span>`
+      ? `<span class="welcome-note">${icon("check")} ${t("welcome.gemini")}</span>`
       : state.backend?.name === "solizac"
-        ? `<span class="welcome-note">${icon("check")} Solizac API connected</span>`
-        : `<span class="welcome-note">${icon("spark")} Demo engine · set SOLIZAC_PROVIDER=gemini or solizac for free-form chat</span>`;
-  const intro = state.auth?.demo_mode
-    ? `I can check messages, draft replies, set reminders, add notes,
-      start a voice call, prepare a message draft — or look up simple public facts
-      like “who is the president of Uganda?”. I look those up directly; I just
-      never touch your real private stuff without asking.`
-    : `I can think with you, remember what you choose, help draft replies, and read a
-      document, image or voice note when you ask. Public facts can be looked up with a
-      citation, and nothing private leaves your workspace without your consent.`;
+        ? `<span class="welcome-note">${icon("check")} ${t("welcome.solizac")}</span>`
+        : `<span class="welcome-note">${icon("spark")} ${t("welcome.demo")}</span>`;
+  const intro = state.auth?.demo_mode ? t("welcome.introDemo") : t("welcome.intro");
   return `
     <div class="welcome">
-      <p class="welcome-eyebrow">Local-first · permissioned</p>
-      <h1>Hi ${esc(name)},</h1>
+      <p class="welcome-eyebrow">${t("welcome.eyebrow")}</p>
+      <h1>${t("welcome.hi", { name: esc(name) })}</h1>
       <p>${intro}</p>
       ${engineNote}
     </div>
@@ -628,14 +1024,16 @@ function draftsHtml(drafts, messageId) {
       <div class="draft-tone">${esc(draft.tone)}</div>
       <p>${esc(draft.text)}</p>
       <button class="draft-use" data-draft-msg="${esc(messageId)}" data-draft-index="${index}">
-        Use this reply
+        ${t("draft.use")}
       </button>
     </div>`).join("")}</div>`;
 }
 
 function readPreviewHtml(preview) {
   if (!preview) return "";
-  const from = preview.from ? `Replying to ${esc(preview.from)}` : "Message being answered";
+  const from = preview.from
+    ? t("draft.replyingTo", { from: esc(preview.from) })
+    : t("draft.answering");
   return `<div class="read-preview"><strong>${from}</strong><p>${esc(preview.text)}</p></div>`;
 }
 
@@ -656,7 +1054,7 @@ function sourcesHtml(sources) {
     const body = url
       ? `<a class="source-card" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
            ${icon("globe")}
-           <span class="source-copy"><strong>${esc(source.title)}</strong><em>${esc(source.site)}${source.cached ? " · saved copy" : ""}</em></span>
+           <span class="source-copy"><strong>${esc(source.title)}</strong><em>${esc(source.site)}${source.cached ? " · " + t("source.savedCopy") : ""}</em></span>
          </a>`
       : `<div class="source-card">
            ${icon("globe")}
@@ -670,13 +1068,13 @@ function sourcesHtml(sources) {
 function permissionStatusHtml(permission) {
   const when = fmtTime(permission.decided_at);
   if (permission.status === "denied") {
-    return `<div class="perm-status no">${icon("x")} Denied — nothing was accessed</div>`;
+    return `<div class="perm-status no">${icon("x")} ${t("perm.denied")}</div>`;
   }
   if (permission.status === "approved") {
-    const label = permission.decision === "session" ? "Allowed for 15 minutes" : "Allowed once";
+    const label = permission.decision === "session" ? t("perm.allowedSession") : t("perm.allowedOnce");
     return `
       <div class="perm-status ok">${icon("check")} ${label}${when ? " · " + when : ""}</div>
-      <button class="small-btn" data-manage-access>${icon("shield")} Manage access</button>`;
+      <button class="small-btn" data-manage-access>${icon("shield")} ${t("perm.manage")}</button>`;
   }
   return "";
 }
@@ -694,34 +1092,34 @@ function permissionCardHtml(permission) {
 
   const preview = permission.preview
     ? permission.preview.kind === "web"
-      ? `<div class="perm-preview"><strong>Public question</strong>${esc(permission.preview.query)}<br><em>Sent to Wikipedia only. No personal data.</em></div>`
-      : `<div class="perm-preview"><strong>Message preview</strong>
-        To: ${esc(permission.preview.to)}<br>${esc(permission.preview.body)}
+      ? `<div class="perm-preview"><strong>${t("perm.publicQuestion")}</strong>${esc(permission.preview.query)}<br><em>${t("perm.wikipediaOnly")}</em></div>`
+      : `<div class="perm-preview"><strong>${t("perm.messagePreview")}</strong>
+        ${t("perm.to", { to: esc(permission.preview.to) })}<br>${esc(permission.preview.body)}
       </div>`
     : "";
 
   const foot = (permission.scopes || []).some((scope) => scope.id === "web.read")
-    ? `<p class="perm-foot">${icon("globe", "icon icon-sm")} Only the public question is sent to Wikipedia. Your messages, contacts and personal data are not included.</p>`
-    : `<p class="perm-foot">${icon("lock", "icon icon-sm")} Processed on this laptop. Nothing is uploaded.</p>`;
+    ? `<p class="perm-foot">${icon("globe", "icon icon-sm")} ${t("perm.webFoot")}</p>`
+    : `<p class="perm-foot">${icon("lock", "icon icon-sm")} ${t("perm.localFoot")}</p>`;
 
   const actions = pending
     ? `<div class="perm-actions">
-        <button class="btn primary" data-decision="once">Just this once</button>
-        <button class="btn secondary" data-decision="session">15 minutes</button>
-        <button class="btn ghost" data-decision="deny">No</button>
+        <button class="btn primary" data-decision="once">${t("perm.once")}</button>
+        <button class="btn secondary" data-decision="session">${t("perm.session")}</button>
+        <button class="btn ghost" data-decision="deny">${t("perm.no")}</button>
       </div>`
     : permissionStatusHtml(permission);
 
   const title = pending
-    ? "Permission needed"
-    : permission.status === "approved" ? "Access approved" : "Request declined";
+    ? t("perm.needed")
+    : permission.status === "approved" ? t("perm.approved") : t("perm.declined");
 
   return `
     <div class="perm-card" data-request-id="${esc(permission.id)}">
       <div class="perm-head">
         <div class="perm-icon">${icon("shield")}</div>
         <div>
-          <p class="perm-kicker">Consent</p>
+          <p class="perm-kicker">${t("perm.consent")}</p>
           <h3 class="perm-title">${title}</h3>
         </div>
       </div>
@@ -735,16 +1133,16 @@ function permissionCardHtml(permission) {
 
 function attachmentCardHtml(attachment, deletable = true) {
   if (!attachment) return "";
-  const status = attachment.status === "deleted" ? " · deleted" : "";
+  const status = attachment.status === "deleted" ? ` · ${t("attach.deleted")}` : "";
   const deletableButton = deletable && attachment.status !== "deleted"
-    ? `<button class="small-btn attach-delete" data-delete-attachment="${esc(attachment.id)}">${icon("trash")} Delete</button>`
+    ? `<button class="small-btn attach-delete" data-delete-attachment="${esc(attachment.id)}">${icon("trash")} ${t("attach.delete")}</button>`
     : "";
   return `
     <div class="msg-attach" data-attachment-id="${esc(attachment.id)}">
       <span class="attach-icon"><svg class="icon"><use href="#i-file"></use></svg></span>
       <span class="attach-copy">
         <strong>${esc(attachment.name)}</strong>
-        <em>${esc(attachment.kind || "Document")} · ${(Number(attachment.size_bytes || 0) / 1024).toFixed(1)} KB · ~${Number(attachment.chars || 0).toLocaleString()} chars${status}</em>
+        <em>${esc(attachment.kind || t("attach.document"))} · ${(Number(attachment.size_bytes || 0) / 1024).toFixed(1)} KB · ~${Number(attachment.chars || 0).toLocaleString(uiLocale())} ${t("attach.chars")}${status}</em>
       </span>
       ${deletableButton}
     </div>`;
@@ -770,7 +1168,7 @@ function messageHtml(message) {
     inner += `
       <div class="answer-image">
         <img src="data:${String(message.image_mime || "image/png")};base64,${message.image_b64}"
-             alt="${esc(message.meta?.attachment?.name || "Attached image")}"
+             alt="${esc(message.meta?.attachment?.name || t("msg.attachedImage"))}"
              loading="lazy" />
       </div>`;
   }
@@ -838,18 +1236,31 @@ function updateEngine() {
   const live = ["ollama", "gemini", "solizac"].includes(backend.name);
   engineDot.classList.toggle("live", live);
   engineLabel.textContent = live
-    ? (backend.label || "Model")
-    : (state.provider?.fallback ? "Demo fallback" : "Demo engine");
-  engineBadge.title = backend.detail || "Engine status";
+    ? (backend.label || t("engine.model"))
+    : (state.provider?.fallback ? t("engine.fallback") : t("engine.demo"));
+  engineBadge.title = backend.detail || t("engine.status");
 }
 
 function updateLanguageUi() {
   langLabel.textContent = LANG_LABELS[state.language] || "EN";
   input.placeholder = LANG_PLACEHOLDERS[state.language] || LANG_PLACEHOLDERS.en;
-  $$("button[data-lang]", langMenu).forEach((button) => {
+  $$("button[data-lang]").forEach((button) => {
     button.classList.toggle("active", button.dataset.lang === state.language);
   });
-  document.documentElement.lang = state.language === "lg" ? "lg" : state.language === "sw" ? "sw" : state.language === "fr" ? "fr" : "en";
+  document.documentElement.lang =
+    state.language === "lg" ? "lg"
+      : state.language === "sw" ? "sw"
+        : state.language === "fr" ? "fr"
+          : "en";
+  document.title = t("app.title");
+  // Static copy, the sign-in scene and the resend countdown all need the new
+  // language immediately; they are not re-rendered by the chat loop.
+  applyStaticText();
+  updateEngine();
+  if (state.authView) authScene(state.authView.view, state.authView.data);
+  if (codeResendBtn && state.resendLeft > 0) {
+    codeResendBtn.textContent = t("auth.resendIn", { left: state.resendLeft });
+  }
 }
 
 function setBusy(busy) {
@@ -880,8 +1291,8 @@ function clearAttachmentUI() {
   if (attachTray) attachTray.hidden = true;
   if (attachConsentRow) attachConsentRow.hidden = true;
   if (attachConsent) attachConsent.checked = false;
-  if (attachName) attachName.textContent = "Document";
-  if (attachMeta) attachMeta.textContent = "Local text only · deleted after analysis window";
+  if (attachName) attachName.textContent = t("attach.document");
+  if (attachMeta) attachMeta.textContent = t("attach.metaDefault");
   if (attachIconUse) attachIconUse.setAttribute("href", "#i-file");
   if (fileInput) fileInput.value = "";
 }
@@ -894,10 +1305,13 @@ function renderAttachmentTray() {
     return;
   }
   if (attachTray) attachTray.hidden = false;
-  const name = att?.name || file.name || "Document";
+  const name = att?.name || file.name || t("attach.document");
   const sizeBytes = att?.size_bytes ?? file.size ?? 0;
   const kind = att?.kind || "document";
-  const kindLabel = kind === "audio" ? "Voice note" : kind === "image" ? "Image" : "Document";
+  const kindLabel =
+    kind === "audio" ? t("attach.voiceNote")
+      : kind === "image" ? t("attach.image")
+        : t("attach.document");
   const chars = att?.chars ?? 0;
   if (attachName) attachName.textContent = name;
   if (attachIconUse) {
@@ -905,19 +1319,21 @@ function renderAttachmentTray() {
   }
   const limit = state.attachments?.max_bytes_label || "10 MB";
   if (attachMeta) {
-    const charText = kind === "document" ? ` · ~${Number(chars).toLocaleString()} chars` : "";
-    attachMeta.textContent = `${kindLabel} · ${(Number(sizeBytes) / 1024).toFixed(1)} KB${charText} · limit ${limit} · deleted after ${state.attachments?.ttl_minutes || 60} min`;
+    const charText = kind === "document"
+      ? ` · ~${Number(chars).toLocaleString(uiLocale())} ${t("attach.chars")}`
+      : "";
+    attachMeta.textContent = `${kindLabel} · ${(Number(sizeBytes) / 1024).toFixed(1)} KB${charText} · ${t("attach.limit", { limit })} · ${t("attach.deletedAfter", { minutes: state.attachments?.ttl_minutes || 60 })}`;
   }
   if (attachConsentRow) {
     attachConsentRow.hidden = !(isCloudBackend() && state.backend?.name);
     if (attachConsentText) {
-      const provider = state.backend?.name === "solizac" ? "the Solizac API" : "Gemini";
+      const provider = state.backend?.name === "solizac" ? t("call.providerSolizac") : t("call.providerGemini");
       if (kind === "audio") {
-        attachConsentText.textContent = `Send this recording to ${provider} for transcription. It is deleted after the analysis window.`;
+        attachConsentText.textContent = t("attach.consentAudio", { provider });
       } else if (kind === "image") {
-        attachConsentText.textContent = `Send this image to ${provider} for analysis. It is deleted after the analysis window.`;
+        attachConsentText.textContent = t("attach.consentImage", { provider });
       } else {
-        attachConsentText.textContent = `Send the extracted text to ${provider} for analysis. The original file stays on this laptop.`;
+        attachConsentText.textContent = t("attach.consentDoc", { provider });
       }
     }
   }
@@ -934,7 +1350,7 @@ async function uploadAttachment(file) {
     }
   );
   if (!response.ok) {
-    let detail = `Attachment failed (${response.status})`;
+    let detail = t("attach.uploadFailed", { status: response.status });
     try {
       const payload = await response.json();
       if (payload && payload.detail) detail = payload.detail;
@@ -972,9 +1388,9 @@ async function toggleMic() {
         status: "ready",
       };
       renderAttachmentTray();
-      toast("Voice note ready — press send.");
+      toast(t("toast.voiceReady"));
     } catch (error) {
-      toast(error.message || "Could not save the voice note.");
+      toast(error.message || t("toast.voiceSaveError"));
     } finally {
       if (micBtn) micBtn.disabled = false;
     }
@@ -984,9 +1400,9 @@ async function toggleMic() {
   try {
     await startRecording();
     if (micBtn) micBtn.classList.add("recording");
-    toast("Recording… tap the mic again to stop.");
+    toast(t("toast.recording"));
   } catch (error) {
-    const message = error.message || "Microphone access is needed to record a voice note.";
+    const message = error.message || t("mic.recordNeeded");
     toast(message);
     showMicBanner(message);
   }
@@ -1003,27 +1419,26 @@ async function toggleMic() {
  */
 
 const AUTH_ERRORS = {
-  google_not_configured:
-    "Google sign-in isn't configured on this server yet. Add the Google OAuth client ID and secret, then try again.",
-  google_cancelled: "Sign-in was cancelled. You can try again whenever you're ready.",
-  google_state: "That sign-in link expired. Please start again.",
-  google_failed: "Google couldn't complete the sign-in. Please try again.",
-  google_unavailable: "Google is temporarily unavailable. Please try again in a moment.",
-  rate_limited: "Too many attempts. Wait a minute, then try again.",
+  google_not_configured: "auth.googleNotConfigured",
+  google_cancelled: "auth.googleCancelled",
+  google_state: "auth.googleState",
+  google_failed: "auth.googleFailed",
+  google_unavailable: "auth.googleUnavailable",
+  rate_limited: "auth.rateLimited",
 };
 
 function showAuthError(code) {
-  const message = AUTH_ERRORS[code];
-  if (!message) {
+  const key = AUTH_ERRORS[code];
+  if (!key) {
     authError.hidden = true;
     return;
   }
-  authError.textContent = message;
+  authError.textContent = t(key);
   authError.hidden = false;
 }
 
 function setAuthErrorText(message) {
-  authError.textContent = message || "Something went wrong. Please try again.";
+  authError.textContent = message || t("auth.error");
   authError.hidden = false;
 }
 
@@ -1045,9 +1460,9 @@ async function postAuth(path, body) {
   if (!response.ok) {
     let detail = payload.detail;
     if (Array.isArray(detail)) {
-      detail = detail.map((item) => item.msg || "That value isn't valid.").join(" ");
+      detail = detail.map((item) => item.msg || t("auth.invalidValue")).join(" ");
     }
-    const error = new Error(detail || `Request failed (${response.status}).`);
+    const error = new Error(detail || t("auth.requestFailed", { status: response.status }));
     error.status = response.status;
     throw error;
   }
@@ -1058,8 +1473,56 @@ async function authStatus() {
   const response = await fetch("/api/auth/status", {
     headers: { Accept: "application/json" },
   });
-  if (!response.ok) throw new Error(`Sign-in check failed (${response.status}).`);
+  if (!response.ok) throw new Error(t("auth.checkFailed", { status: response.status }));
   return response.json();
+}
+
+function authScene(view, data = {}) {
+  // Keep the scene copy in one place so it can be re-rendered when the user
+  // switches language while the sign-in card is open. Views mirror the server
+  // handshake step, not the form visibility.
+  state.authView = { view, data };
+  if (view === "checking") {
+    authBubble.textContent = t("auth.checking");
+    authSub.textContent = t("auth.oneMoment");
+    return;
+  }
+  if (view === "down") {
+    authBubble.textContent = t("auth.unavailable");
+    authSub.textContent = t("auth.serverDown");
+    return;
+  }
+  if (view === "notReady") {
+    authBubble.textContent = t("auth.notReady");
+    authSub.textContent = t("auth.notReadySub");
+    return;
+  }
+  if (view === "noEmail") {
+    authBubble.textContent = t("auth.welcome");
+    authSub.textContent = t("auth.emailMissing");
+    return;
+  }
+  if (view === "code") {
+    authBubble.textContent = t("auth.checkInbox");
+    authSub.textContent = t("auth.codeExpires", {
+      target: data.target || "",
+      minutes: data.minutes || 10,
+    });
+    return;
+  }
+  if (view === "name") {
+    authBubble.textContent = t("auth.oneLast");
+    authSub.textContent = t("auth.emailVerified");
+    return;
+  }
+  if (view === "google") {
+    authBubble.textContent = t("auth.openingGoogle");
+    authSub.textContent = t("auth.chooseAccount");
+    return;
+  }
+  // "gate": email is the primary method, alternatives are rendered separately.
+  authBubble.textContent = t("auth.welcome");
+  authSub.textContent = data.emailReady ? t("auth.subEmail") : t("auth.useMethod");
 }
 
 function authStep(step) {
@@ -1078,9 +1541,10 @@ function stopResendCountdown() {
     clearInterval(state.resendTimer);
     state.resendTimer = null;
   }
+  state.resendLeft = 0;
   if (codeResendBtn) {
     codeResendBtn.disabled = false;
-    codeResendBtn.textContent = "Send another code";
+    codeResendBtn.textContent = t("auth.resend");
   }
 }
 
@@ -1112,21 +1576,15 @@ function renderAuthGate(status) {
   const emailReady = !!status.email_code;
   const anyMethod = emailReady || status.google || status.dev_login;
   authActions.hidden = !anyMethod;
-  authBubble.textContent = "Welcome to Solizac.";
-  authSub.textContent = emailReady
-    ? "No password. Tell me your email and I'll send a six-digit code."
-    : "Use one of the verified sign-in methods below.";
   authFine.hidden = !anyMethod;
 
   if (!anyMethod) {
-    authBubble.textContent = "Sign in is not set up yet";
-    authSub.textContent = "The owner needs to add email or Google credentials.";
-    setAuthErrorText(
-      "Sign-in is not configured on this server yet. Add SMTP settings or Google OAuth keys."
-    );
+    authScene("notReady");
+    setAuthErrorText(t("auth.notConfigured"));
   } else if (!emailReady) {
-    authSub.textContent =
-      "Email codes aren't configured on this server yet. Use Google, or ask the owner to add SMTP settings.";
+    authScene("noEmail");
+  } else {
+    authScene("gate", { emailReady });
   }
 }
 
@@ -1135,8 +1593,7 @@ async function refreshAuthGate() {
     renderAuthGate(await authStatus());
   } catch (error) {
     authGate.hidden = false;
-    authBubble.textContent = "Sign in unavailable";
-    authSub.textContent = "The server is not answering. Please try again.";
+    authScene("down");
     authActions.hidden = true;
     authFine.hidden = true;
     setAuthErrorText(error.message);
@@ -1161,20 +1618,22 @@ function startResendCountdown(seconds) {
   let left = Math.max(0, Math.ceil(Number(seconds) || 0));
   if (state.resendTimer) clearInterval(state.resendTimer);
   state.resendTimer = null;
+  state.resendLeft = left;
   codeResendBtn.disabled = left > 0;
   codeResendBtn.textContent =
-    left > 0 ? `Send another code (${left}s)` : "Send another code";
+    left > 0 ? t("auth.resendIn", { left }) : t("auth.resend");
   if (left <= 0) return;
   state.resendTimer = setInterval(() => {
     left -= 1;
+    state.resendLeft = left;
     if (left <= 0) {
       clearInterval(state.resendTimer);
       state.resendTimer = null;
       codeResendBtn.disabled = false;
-      codeResendBtn.textContent = "Send another code";
+      codeResendBtn.textContent = t("auth.resend");
       return;
     }
-    codeResendBtn.textContent = `Send another code (${left}s)`;
+    codeResendBtn.textContent = t("auth.resendIn", { left });
   }, 1000);
 }
 
@@ -1184,7 +1643,7 @@ async function requestEmailCode(email) {
   // can be tested without a mailbox; that field is never present in production.
   emailStartBtn.disabled = true;
   const originalLabel = emailStartBtn.textContent;
-  emailStartBtn.textContent = "Sending…";
+  emailStartBtn.textContent = t("auth.sending");
   try {
     const payload = await postAuth("/auth/email/start", { email });
     state.pendingEmail = payload.email || email;
@@ -1192,13 +1651,10 @@ async function requestEmailCode(email) {
     codeTarget.textContent = payload.masked || state.pendingEmail;
     codeInput.value = "";
     authStep("code");
-    authBubble.textContent = "Check your inbox.";
     const minutes = Math.max(1, Math.round((payload.expires_in || 600) / 60));
-    authSub.textContent = `I sent a six-digit code to ${
-      payload.masked || state.pendingEmail
-    }. It expires in ${minutes} minutes.`;
+    authScene("code", { target: payload.masked || state.pendingEmail, minutes });
     codeHint.textContent = payload.debug_code
-      ? `Local test code: ${payload.debug_code}`
+      ? t("auth.debugCode", { code: payload.debug_code })
       : "";
     codeHint.hidden = !payload.debug_code;
     startResendCountdown(payload.resend_in ?? 45);
@@ -1215,7 +1671,7 @@ async function startEmailCode(event) {
   event?.preventDefault();
   const email = String(emailInput.value || "").trim();
   if (!email) {
-    setAuthErrorText("Enter the email address you want to use.");
+    setAuthErrorText(t("auth.enterEmail"));
     emailInput.focus();
     return;
   }
@@ -1229,18 +1685,18 @@ async function verifyEmailCode(event) {
   event?.preventDefault();
   const code = String(codeInput.value || "").replace(/\D/g, "").slice(0, 6);
   if (code.length !== 6) {
-    setAuthErrorText("Enter the six-digit code from the email.");
+    setAuthErrorText(t("auth.enterCode"));
     codeInput.focus();
     return;
   }
   if (!state.pendingEmail) {
     resetAuthFlow();
-    setAuthErrorText("Request a new code for your email address.");
+    setAuthErrorText(t("auth.requestNew"));
     return;
   }
   codeVerifyBtn.disabled = true;
   const originalLabel = codeVerifyBtn.textContent;
-  codeVerifyBtn.textContent = "Checking…";
+  codeVerifyBtn.textContent = t("auth.checkingCode");
   try {
     const payload = await postAuth("/auth/email/verify", {
       email: state.pendingEmail,
@@ -1253,14 +1709,13 @@ async function verifyEmailCode(event) {
     if (payload.needs_name) {
       state.registrationToken = payload.registration_token;
       authStep("name");
-      authBubble.textContent = "One last thing.";
-      authSub.textContent = "Your email is verified. What should I call you?";
+      authScene("name");
       nameInput.value = payload.suggested_name || "";
       nameInput.focus();
       nameInput.select();
       return;
     }
-    setAuthErrorText("I couldn't finish the sign-in. Please start again.");
+    setAuthErrorText(t("auth.couldNotFinish"));
   } catch (error) {
     setAuthErrorText(error.message);
   } finally {
@@ -1276,18 +1731,18 @@ async function registerAccount(event) {
   event?.preventDefault();
   const name = String(nameInput.value || "").trim();
   if (!name) {
-    setAuthErrorText("Tell me the name you want me to use.");
+    setAuthErrorText(t("auth.tellName"));
     nameInput.focus();
     return;
   }
   if (!state.registrationToken) {
     resetAuthFlow();
-    setAuthErrorText("That verification expired. Request a new code.");
+    setAuthErrorText(t("auth.expired"));
     return;
   }
   nameSubmitBtn.disabled = true;
   const originalLabel = nameSubmitBtn.textContent;
-  nameSubmitBtn.textContent = "Creating…";
+  nameSubmitBtn.textContent = t("auth.creating");
   try {
     await postAuth("/auth/register", {
       registration_token: state.registrationToken,
@@ -1306,9 +1761,7 @@ function backToEmail() {
   const previous = state.pendingEmail;
   resetAuthFlow({ focus: false });
   emailInput.value = previous || "";
-  authBubble.textContent = "Welcome to Solizac.";
-  authSub.textContent =
-    "No password. Tell me your email and I'll send a six-digit code.";
+  authScene("gate", { emailReady: !!state.authStatus?.email_code });
   emailInput.focus();
 }
 
@@ -1324,7 +1777,7 @@ async function signOut() {
   } catch (_) { /* reported below */ }
   if (!ok) {
     if (signOutBtn) signOutBtn.disabled = false;
-    toast("Couldn't sign out. Check your connection and try again.");
+    toast(t("auth.couldNotSignOut"));
     return;
   }
   localStorage.removeItem("solizac.session");
@@ -1340,7 +1793,7 @@ async function devSignInNow() {
     });
     if (!response.ok) {
       const payload = await response.json().catch(() => ({}));
-      throw new Error(payload.detail || `Sign-in failed (${response.status}).`);
+      throw new Error(payload.detail || t("auth.signInFailed", { status: response.status }));
     }
     window.location.reload();
   } catch (error) {
@@ -1385,6 +1838,8 @@ function applyBootstrap(data) {
 
 async function init() {
   bindEvents();
+  applyStaticText();
+  authScene("checking");
   chat.innerHTML = `<div class="empty">Waking up…</div>`;
 
   const params = new URLSearchParams(window.location.search);
@@ -1398,8 +1853,7 @@ async function init() {
     status = await authStatus();
   } catch (error) {
     authGate.hidden = false;
-    authBubble.textContent = "Sign in unavailable";
-    authSub.textContent = "I couldn't reach the server.";
+    authScene("down");
     authActions.hidden = true;
     authFine.hidden = true;
     setAuthErrorText(error.message);
@@ -1447,7 +1901,7 @@ async function sendMessage(text) {
   if (!message && !state.file) return;
   if (state.file && attachmentConsentRequired() && !state.callConsentGranted) {
     const audio = state.attachmentMeta?.kind === "audio" || String(state.file.type || "").startsWith("audio/");
-    toast(audio ? "Tick the voice-note consent box before sending this recording." : "Tick the analysis consent box before sending this document.");
+    toast(audio ? t("toast.consentAudio") : t("toast.consentDoc"));
     return;
   }
   const consentGranted = state.file
@@ -1522,26 +1976,26 @@ async function sendMessage(text) {
             callTranscript.hidden = false;
             callTranscript.textContent = response.reply;
           }
-          setCallStatus("Speaking…");
+          setCallStatus(t("call.speaking"));
           speak(response.reply, state.language, () => {
-            if (state.callMode === "solizac") setCallStatus("Tap the mic to speak");
+            if (state.callMode === "solizac") setCallStatus(t("call.tapMic"));
           });
         } else {
           speak(response.reply, state.language);
         }
       }
       if (response.drafts?.length) {
-        toast("Three replies ready. Pick one when you're ready.");
+        toast(t("toast.repliesReady"));
       }
       clearAttachmentUI();
       renderChat();
     } else if (response.type === "attachment_consent_required") {
-      toast(`Sending to ${response.consent?.provider_label || "this provider"} needs your consent.`);
+      toast(t("toast.consentTo", { provider: response.consent?.provider_label || t("call.providerGemini") }));
       return;
     } else if (response.type === "permission_required") {
       appendMessage(response.message);
     } else if (response.type === "error") {
-      toast(response.error || "Something went wrong.");
+      toast(response.error || t("toast.somethingWrong"));
     }
   } catch (error) {
     removeTyping();
@@ -1597,7 +2051,7 @@ async function decidePermission(requestId, decision, button) {
     if (response.type === "answer") {
       appendMessage(response.message);
       await runUiActions(response.ui);
-      toast(decision === "deny" ? "Nothing was accessed." : "Approved — done.");
+      toast(decision === "deny" ? t("toast.nothingAccessed") : t("toast.approved"));
     } else if (response.type === "permission_required") {
       appendMessage(response.message);
     }
@@ -1618,7 +2072,7 @@ async function useDraft(button) {
   const channel = message?.meta?.message_preview?.channel || "sms";
   if (!draft) return;
   if (!recipient) {
-    toast("Tell me who this reply is for first.");
+    toast(t("toast.recipientFirst"));
     return;
   }
   button.disabled = true;
@@ -1638,7 +2092,7 @@ async function useDraft(button) {
     } else if (response.type === "answer") {
       appendMessage(response.message);
       await runUiActions(response.ui);
-      toast(`Sent to ${recipient}.`);
+      toast(t("toast.sentTo", { name: recipient }));
     }
   } catch (error) {
     button.disabled = false;
@@ -1823,21 +2277,21 @@ function auditHtml() {
   const exportHref = `/api/audit/export?${qs({ session_id: state.sessionId })}`;
   const toolbar = `
     <div class="audit-toolbar">
-      <p>Metadata only — no message bodies, contact details or payloads.</p>
-      <a class="small-btn" href="${exportHref}">${icon("download")} Export</a>
+      <p>${t("trust.auditToolbar")}</p>
+      <a class="small-btn" href="${exportHref}">${icon("download")} ${t("trust.export")}</a>
     </div>`;
 
   if (!state.audit.length) {
-    return toolbar + `<div class="empty">${icon("list")}No activity yet. Every permission and action will appear here.</div>`;
+    return toolbar + `<div class="empty">${icon("list")}${t("trust.noActivity")}</div>`;
   }
 
   const rows = state.audit.map((event) => {
-    const label = AUDIT_LABELS[event.event] || event.event.replaceAll(".", " ");
+    const label = t(AUDIT_LABELS[event.event]) || event.event.replaceAll(".", " ");
     const scopes = event.detail?.scopes || (event.scope ? [event.scope] : []);
     const chips = scopes.map((scope) => `<span class="audit-scope">${esc(scope)}</span>`).join(" ");
-    const mode = event.detail?.mode ? `mode: ${esc(event.detail.mode)}` : "";
-    const count = event.detail?.count ? `${event.detail.count} item(s)` : "";
-    const error = event.detail?.error ? `error: ${esc(event.detail.error)}` : "";
+    const mode = event.detail?.mode ? t("audit.mode", { mode: esc(event.detail.mode) }) : "";
+    const count = event.detail?.count ? t("audit.count", { count: event.detail.count }) : "";
+    const error = event.detail?.error ? t("audit.error", { error: esc(event.detail.error) }) : "";
     const meta = [mode, count, error].filter(Boolean).join(" · ");
     const bad = ["denied", "error", "failed"].includes(event.status) || /denied|failed|blocked/.test(event.event);
     const warn = /requested/.test(event.event);
@@ -1859,44 +2313,43 @@ function auditHtml() {
 
 function accessHtml() {
   const mic = state.micPermission || "unknown";
-  const micLabel = MIC_LABELS[mic] || MIC_LABELS.unknown;
+  const micLabel = t(MIC_LABELS[mic] || MIC_LABELS.unknown);
   const micNote = mic === "denied"
-    ? "The browser has blocked the microphone. Open this site's permissions in the address bar, allow the microphone, then check again."
+    ? t("trust.micNoteDenied")
     : mic === "insecure"
-      ? "The microphone needs a secure page. Open Solizac over HTTPS (or localhost)."
+      ? t("trust.micNoteInsecure")
       : mic === "unsupported"
-        ? "This browser does not expose microphone recording. Try Chrome, Edge or Safari."
-        : "Used only while you record a voice note or talk in a Solizac call. The browser keeps the final say.";
+        ? t("trust.micNoteUnsupported")
+        : t("trust.micNoteOk");
   const micAction = mic === "granted"
-    ? `<span class="perm-ok">${icon("check")} Allowed</span>`
-    : `<button class="small-btn" type="button" data-mic-permit>${mic === "denied" ? "Check again" : "Allow microphone"}</button>`;
+    ? `<span class="perm-ok">${icon("check")} ${t("trust.allowed")}</span>`
+    : `<button class="small-btn" type="button" data-mic-permit>${mic === "denied" ? t("trust.checkAgain") : t("primer.allowMic")}</button>`;
 
   const cards = state.grants.map((grant) => `
     <div class="grant-card">
       <div class="grant-top">
         <span class="grant-name">${esc(grant.label)}</span>
-        <span class="grant-mode">${grant.mode === "session" ? "15 min" : "once"}</span>
+        <span class="grant-mode">${grant.mode === "session" ? t("trust.grantSession") : t("trust.grantOnce")}</span>
       </div>
       <div class="grant-meta">
-        ${grant.expires_at ? `Expires ${fmtTime(grant.expires_at)}` : "One-time access"}
+        ${grant.expires_at ? t("trust.expiresAt", { time: fmtTime(grant.expires_at) }) : t("trust.oneTime")}
       </div>
-      <button class="grant-revoke" data-grant-revoke="${esc(grant.id)}">Revoke</button>
+      <button class="grant-revoke" data-grant-revoke="${esc(grant.id)}">${t("trust.revoke")}</button>
     </div>`).join("");
 
   const demoReset = state.auth?.demo_mode
     ? `<div class="trust-footer">
-        <p>Reset returns the demo workspace and the consent history to the seeded
-        example. It never touches real data.</p>
-        <button class="small-btn danger" data-reset-demo>${icon("trash")} Reset demo data</button>
+        <p>${t("trust.resetBody")}</p>
+        <button class="small-btn danger" data-reset-demo>${icon("trash")} ${t("trust.reset")}</button>
       </div>`
     : "";
 
   return `
     <div class="perm-panel">
-      <p class="perm-kicker">Browser permissions</p>
+      <p class="perm-kicker">${t("trust.browserPerms")}</p>
       <div class="perm-card">
         <div class="perm-top">
-          <span class="perm-name">${icon("mic")} Microphone</span>
+          <span class="perm-name">${icon("mic")} ${t("trust.micName")}</span>
           <span class="perm-state ${mic === "granted" ? "ok" : mic === "denied" ? "bad" : ""}">${esc(micLabel)}</span>
         </div>
         <p class="perm-note">${esc(micNote)}</p>
@@ -1904,20 +2357,20 @@ function accessHtml() {
       </div>
       <div class="perm-card">
         <div class="perm-top">
-          <span class="perm-name">${icon("paperclip")} Files &amp; photos</span>
-          <span class="perm-state">File picker</span>
+          <span class="perm-name">${icon("paperclip")} ${t("trust.filesName")}</span>
+          <span class="perm-state">${t("trust.filePicker")}</span>
         </div>
-        <p class="perm-note">The paperclip opens your browser's file picker. Files are read in your browser first; nothing goes to a cloud model until you tick its consent box and press send. Files expire after the analysis window.</p>
+        <p class="perm-note">${t("trust.filesNote")}</p>
       </div>
     </div>
-    <div class="memory-note">${icon("lock")} Access is scoped, time-bounded and revocable. Revoking is immediate.</div>
-    ${cards || `<div class="empty">${icon("shield")}No active access. Solizac will ask again next time.</div>`}
+    <div class="memory-note">${icon("lock")} ${t("trust.scoped")}</div>
+    ${cards || `<div class="empty">${icon("shield")}${t("trust.noAccess")}</div>`}
     ${demoReset}`;
 }
 
 function memoryHtml() {
   if (!state.memories.length) {
-    return `<div class="empty">${icon("spark")}No memories yet. Ask Solizac to remember a preference.</div>`;
+    return `<div class="empty">${icon("spark")}${t("trust.noMemories")}</div>`;
   }
   const cards = state.memories.map((memory) => {
     const learned = memory.source === "lesson";
@@ -1926,15 +2379,15 @@ function memoryHtml() {
       : memory.text;
     return `
     <div class="memory-card">
-      ${learned ? '<span class="memory-tag">rule</span>' : ""}
+      ${learned ? `<span class="memory-tag">${t("memory.rule")}</span>` : ""}
       <p>${esc(text)}</p>
-      <button class="memory-del" data-memory-del="${memory.id}" aria-label="Delete memory">
+      <button class="memory-del" data-memory-del="${memory.id}" aria-label="${t("memory.deleteAria")}">
         ${icon("trash")}
       </button>
     </div>`;
   }).join("");
   return `
-    <div class="memory-note">${icon("lock")} Solizac remembers what you ask it to and the rules you teach it. Delete anything, anytime.</div>
+    <div class="memory-note">${icon("lock")} ${t("trust.memoryNote")}</div>
     ${cards}`;
 }
 
@@ -1942,7 +2395,7 @@ async function openDevice(tab = "inbox") {
   state.deviceTab = tab;
   syncDeviceTabs();
   openSheet("deviceSheet");
-  deviceBody.innerHTML = `<div class="empty">Opening your workspace…</div>`;
+  deviceBody.innerHTML = `<div class="empty">${t("device.opening")}</div>`;
   await refreshDevice();
   renderDevice();
 }
@@ -1950,15 +2403,15 @@ async function openDevice(tab = "inbox") {
 function renderDevice() {
   const device = state.device;
   if (!device) {
-    deviceBody.innerHTML = `<div class="empty">No workspace data available.</div>`;
+    deviceBody.innerHTML = `<div class="empty">${t("device.none")}</div>`;
     return;
   }
   const title = $("#deviceTitle");
   if (title) {
-    const name = device.persona?.short_name || "Your";
-    title.textContent = name === "Your" ? "Your workspace" : `${name}'s workspace`;
+    const name = device.persona?.short_name;
+    title.textContent = name ? t("device.workspaceOf", { name }) : t("device.yourWorkspace");
   }
-  const banner = `<div class="device-banner">${icon("alert")} Demo workspace — these messages, notes and contacts are fictional.</div>`;
+  const banner = `<div class="device-banner">${icon("alert")} ${t("device.demoBanner")}</div>`;
 
   if (state.deviceTab === "inbox") {
     const items = (device.inbox || []).map((message) => `
@@ -1971,12 +2424,12 @@ function renderDevice() {
           </div>
           <p class="inbox-text">${esc(message.body)}</p>
           <div class="inbox-tags">
-            ${message.unread ? `<span class="tag unread">Unread</span>` : ""}
+            ${message.unread ? `<span class="tag unread">${t("device.unread")}</span>` : ""}
             <span class="tag">${esc(message.channel)}</span>
           </div>
         </div>
       </div>`).join("");
-    deviceBody.innerHTML = banner + (items || `<div class="empty">Inbox empty.</div>`);
+    deviceBody.innerHTML = banner + (items || `<div class="empty">${t("device.inboxEmpty")}</div>`);
     return;
   }
 
@@ -1986,17 +2439,17 @@ function renderDevice() {
         <div class="inbox-avatar">${initials(message.name)}</div>
         <div class="inbox-main">
           <div class="inbox-top">
-            <span class="inbox-name">To ${esc(message.name)}</span>
+            <span class="inbox-name">${t("device.to", { name: esc(message.name) })}</span>
             <span class="inbox-time">${relDay(message.created_at)}</span>
           </div>
           <p class="inbox-text">${esc(message.body)}</p>
           <div class="inbox-tags">
-            <span class="tag unread">Sent</span>
+            <span class="tag unread">${t("device.sent")}</span>
             <span class="tag">${esc(message.channel)}</span>
           </div>
         </div>
       </div>`).join("");
-    deviceBody.innerHTML = banner + (items || `<div class="empty">Nothing sent yet.</div>`);
+    deviceBody.innerHTML = banner + (items || `<div class="empty">${t("device.nothingSent")}</div>`);
     return;
   }
 
@@ -2007,7 +2460,7 @@ function renderDevice() {
         <p>${esc(note.body || "")}</p>
         <div class="note-date">${relDay(note.created_at)}</div>
       </div>`).join("");
-    deviceBody.innerHTML = banner + (items || `<div class="empty">No notes yet.</div>`);
+    deviceBody.innerHTML = banner + (items || `<div class="empty">${t("device.noNotes")}</div>`);
     return;
   }
 
@@ -2020,7 +2473,7 @@ function renderDevice() {
         </div>
         <div class="toggle" aria-hidden="true"></div>
       </div>`).join("");
-    deviceBody.innerHTML = banner + (items || `<div class="empty">No reminders set.</div>`);
+    deviceBody.innerHTML = banner + (items || `<div class="empty">${t("device.noReminders")}</div>`);
     return;
   }
 
@@ -2032,11 +2485,11 @@ function renderDevice() {
           <div class="event-date"><strong>${date.day}</strong><span>${esc(date.month)}</span></div>
           <div class="event-main">
             <div class="event-title">${esc(event.title)}</div>
-            <div class="event-meta">${fmtTime(event.start_at)} · ${event.duration_min} min</div>
+            <div class="event-meta">${fmtTime(event.start_at)} · ${t("device.minutes", { count: event.duration_min })}</div>
           </div>
         </div>`;
     }).join("");
-    deviceBody.innerHTML = banner + (items || `<div class="empty">Nothing scheduled.</div>`);
+    deviceBody.innerHTML = banner + (items || `<div class="empty">${t("device.nothingScheduled")}</div>`);
     return;
   }
 
@@ -2045,10 +2498,10 @@ function renderDevice() {
       <div class="contact-avatar">${initials(contact.name)}</div>
       <div class="contact-main">
         <div class="contact-name">${esc(contact.name)}</div>
-        <div class="contact-meta">${esc(contact.relationship || "contact")} · ${esc(contact.phone || "no number")}</div>
+        <div class="contact-meta">${esc(contact.relationship || t("device.contactFallback"))} · ${esc(contact.phone || t("device.noNumber"))}</div>
       </div>
     </div>`).join("");
-  deviceBody.innerHTML = banner + (contacts || `<div class="empty">No contacts.</div>`);
+  deviceBody.innerHTML = banner + (contacts || `<div class="empty">${t("device.noContacts")}</div>`);
 }
 
 /* -------------------------------------------------------------- overlays */
@@ -2059,11 +2512,11 @@ function setCallStatus(text) {
 }
 
 function callProviderLabel() {
-  return state.backend?.name === "solizac" ? "the Solizac API" : "Gemini";
+  return state.backend?.name === "solizac" ? t("call.providerSolizac") : t("call.providerGemini");
 }
 
 function resetCallChrome() {
-  if (callPill) callPill.textContent = "Demo call";
+  if (callPill) callPill.textContent = t("call.demo");
   if (callTalkBtn) {
     callTalkBtn.hidden = true;
     callTalkBtn.disabled = false;
@@ -2075,7 +2528,7 @@ function resetCallChrome() {
     callTranscript.hidden = true;
     callTranscript.textContent = "";
   }
-  if (callNote) callNote.textContent = "No real call is placed.";
+  if (callNote) callNote.textContent = t("call.noReal");
 }
 
 function openCall(action) {
@@ -2089,10 +2542,10 @@ function openCall(action) {
   state.callConsentGranted = false;
   resetCallChrome();
   const overlay = $("#callOverlay");
-  $("#callName").textContent = action.name || "Unknown";
+  $("#callName").textContent = action.name || t("call.unknown");
   $("#callNumber").textContent = action.phone || "";
   $("#callAvatar").textContent = initials(action.name);
-  setCallStatus("Calling…");
+  setCallStatus(t("call.calling"));
   overlay.classList.add("open");
   overlay.setAttribute("aria-hidden", "false");
 
@@ -2101,12 +2554,12 @@ function openCall(action) {
   state.callSeconds = 0;
   state.callConnectTimer = setTimeout(() => {
     if (state.callMode !== "phone") return;
-    setCallStatus("Connected");
+    setCallStatus(t("call.connected"));
     state.callTimer = setInterval(() => {
       state.callSeconds += 1;
       const minutes = String(Math.floor(state.callSeconds / 60)).padStart(2, "0");
       const seconds = String(state.callSeconds % 60).padStart(2, "0");
-      setCallStatus(`Connected · ${minutes}:${seconds}`);
+      setCallStatus(t("call.connectedAt", { time: `${minutes}:${seconds}` }));
     }, 1000);
   }, 1600);
 }
@@ -2121,18 +2574,18 @@ function openSolizacCall() {
   state.inCall = true;
   state.callConsentGranted = !isCloudBackend();
   resetCallChrome();
-  if (callPill) callPill.textContent = "Solizac voice";
+  if (callPill) callPill.textContent = t("call.solizac");
   $("#callName").textContent = "Solizac";
-  $("#callNumber").textContent = "Voice to voice · in this browser";
+  $("#callNumber").textContent = t("call.voiceToVoice");
   $("#callAvatar").textContent = "S";
-  setCallStatus("Connecting…");
+  setCallStatus(t("call.connecting"));
   if (callTalkBtn) callTalkBtn.hidden = false;
   if (micBtn) micBtn.disabled = true;
   if (callConsentRow) callConsentRow.hidden = !isCloudBackend();
   if (callConsentText) {
-    callConsentText.textContent = `Allow ${callProviderLabel()} to transcribe this call. Audio is deleted after the analysis window.`;
+    callConsentText.textContent = t("call.consent", { provider: callProviderLabel() });
   }
-  if (callNote) callNote.textContent = "Voice to voice. Nothing is recorded until you tap the mic.";
+  if (callNote) callNote.textContent = t("call.voiceNote");
   overlay.classList.add("open");
   overlay.setAttribute("aria-hidden", "false");
   clearInterval(state.callTimer);
@@ -2140,7 +2593,7 @@ function openSolizacCall() {
   state.callSeconds = 0;
   state.callConnectTimer = setTimeout(() => {
     if (state.callMode !== "solizac") return;
-    setCallStatus("Tap the mic to speak");
+    setCallStatus(t("call.tapMic"));
   }, 700);
 }
 
@@ -2148,7 +2601,7 @@ async function toggleCallTalk() {
   if (state.callMode !== "solizac" || state.busy) return;
   if (state.recording) {
     if (callTalkBtn) callTalkBtn.disabled = true;
-    setCallStatus("Transcribing…");
+    setCallStatus(t("call.transcribing"));
     try {
       const file = await finishVoiceRecording("call");
       state.file = file;
@@ -2162,31 +2615,31 @@ async function toggleCallTalk() {
       };
       state.callConsentGranted = true;
       await sendMessage("");
-      if (state.callMode === "solizac" && $("#callStatus")?.textContent === "Transcribing…") {
-        setCallStatus("Tap the mic to speak");
+      if (state.callMode === "solizac" && $("#callStatus")?.textContent === t("call.transcribing")) {
+        setCallStatus(t("call.tapMic"));
       }
     } catch (error) {
-      toast(error.message || "Could not transcribe the call audio.");
-      if (state.callMode === "solizac") setCallStatus("Tap the mic to speak");
+      toast(error.message || t("call.transcribeError"));
+      if (state.callMode === "solizac") setCallStatus(t("call.tapMic"));
     } finally {
       if (callTalkBtn) callTalkBtn.disabled = false;
     }
     return;
   }
   if (isCloudBackend() && !callConsent?.checked) {
-    toast("Tick the call consent box before speaking.");
+    toast(t("call.tickConsent"));
     return;
   }
   state.callConsentGranted = true;
   try {
     await startRecording();
     if (callTalkBtn) callTalkBtn.classList.add("recording");
-    setCallStatus("Listening…");
+    setCallStatus(t("call.listening"));
   } catch (error) {
-    const message = error.message || "Microphone access is needed for a voice call.";
+    const message = error.message || t("call.micNeeded");
     toast(message);
     showMicBanner(message);
-    setCallStatus("Tap the mic to speak");
+    setCallStatus(t("call.tapMic"));
   }
 }
 
@@ -2206,7 +2659,7 @@ function endCall() {
   state.callConsentGranted = false;
   resetCallChrome();
   if (micBtn) micBtn.disabled = false;
-  toast(wasSolizac ? "Voice call ended" : "Call ended · demo");
+  toast(wasSolizac ? t("call.ended") : t("call.endedDemo"));
 }
 
 function openMessageDraft(action) {
@@ -2214,10 +2667,10 @@ function openMessageDraft(action) {
   closeSheets();
   langMenu.hidden = true;
   const overlay = $("#draftOverlay");
-  const name = action.name || "New message";
+  const name = action.name || t("draft.newMessage");
   $("#draftName").textContent = name;
-  $("#draftChannel").textContent = action.phone || "Message draft";
-  $("#draftText").textContent = action.body || "No draft text yet.";
+  $("#draftChannel").textContent = action.phone || t("draft.channel");
+  $("#draftText").textContent = action.body || t("draft.none");
 
   const relevant = (state.device?.inbox || [])
     .filter((message) => message.sender === name)
@@ -2230,7 +2683,7 @@ function openMessageDraft(action) {
       </div>
       <p>${esc(message.body)}</p>
     </div>`).join("");
-  $("#draftContext").innerHTML = context || `<div class="empty">No recent messages with ${esc(name)}.</div>`;
+  $("#draftContext").innerHTML = context || `<div class="empty">${t("draft.noRecent", { name: esc(name) })}</div>`;
 
   overlay.classList.add("open");
   overlay.setAttribute("aria-hidden", "false");
@@ -2268,8 +2721,7 @@ function bindEvents() {
   }
   if (googleSignIn) {
     googleSignIn.addEventListener("click", () => {
-      authBubble.textContent = "Opening Google…";
-      authSub.textContent = "Choose the account you want to use.";
+      authScene("google");
     });
   }
   if (micRetryBtn) {
@@ -2330,12 +2782,12 @@ function bindEvents() {
       const lower = String(file.name || "").toLowerCase();
       const allowed = formats.some((fmt) => lower.endsWith(fmt));
       if (file.size > maxBytes) {
-        toast(`That file is too large. The limit is ${state.attachments?.max_bytes_label || "10 MB"}.`);
+        toast(t("toast.fileTooLarge", { limit: state.attachments?.max_bytes_label || "10 MB" }));
         fileInput.value = "";
         return;
       }
       if (!allowed) {
-        toast("That format is not supported yet. Use a text, CSV, JSON, Markdown, HTML, PDF, Word .docx, image or audio file.");
+        toast(t("toast.fileFormat"));
         fileInput.value = "";
         return;
       }
@@ -2439,7 +2891,7 @@ function bindEvents() {
   $("#draftCloseBtn").addEventListener("click", closeMessageDraft);
 
   engineBadge.addEventListener("click", () => {
-    toast(state.backend?.detail || "Engine status unavailable.");
+    toast(state.backend?.detail || t("toast.engineUnavailable"));
   });
 
   langBtn.addEventListener("click", (event) => {
@@ -2457,8 +2909,19 @@ function bindEvents() {
     langMenu.hidden = true;
     langBtn.setAttribute("aria-expanded", "false");
     const name = button.querySelector("span")?.textContent || "English";
-    toast(`Replies in ${name}${state.language === "lg" ? " · beta" : ""}`);
+    toast(t("toast.repliesIn", { name }) + (state.language === "lg" ? " · beta" : ""));
     input.focus();
+  });
+
+  authLang?.addEventListener("click", (event) => {
+    // The sign-in screen has its own compact EN/FR switch because the topbar
+    // menu is behind the auth gate. It changes the interface only; the chosen
+    // language travels with the first message once the account is open.
+    const button = event.target.closest("[data-lang]");
+    if (!button) return;
+    state.language = button.dataset.lang;
+    localStorage.setItem("solizac.lang", state.language);
+    updateLanguageUi();
   });
 
   document.addEventListener("click", (event) => {
@@ -2482,7 +2945,7 @@ function bindEvents() {
         });
         await refreshMemories();
         renderTrust();
-        toast("Memory deleted.");
+        toast(t("trust.memoryDeleted"));
       } catch (error) {
         toast(error.message);
       }
@@ -2498,7 +2961,7 @@ function bindEvents() {
         });
         await refreshGrants();
         renderTrust();
-        toast("Access revoked. I'll ask again next time.");
+        toast(t("trust.accessRevoked"));
       } catch (error) {
         toast(error.message);
       }
@@ -2507,9 +2970,7 @@ function bindEvents() {
 
     const resetButton = event.target.closest("[data-reset-demo]");
     if (resetButton) {
-      const confirmed = window.confirm(
-        "Reset the demo workspace, chat and consent history? This never touches real data."
-      );
+      const confirmed = window.confirm(t("trust.resetConfirm"));
       if (!confirmed) return;
       try {
         await api("/api/demo/reset", { method: "POST" });

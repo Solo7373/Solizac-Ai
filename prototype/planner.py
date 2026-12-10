@@ -102,6 +102,27 @@ KIND_PHRASES = {
     "lesson_write": "learn a rule",
 }
 
+# French equivalents of the short action phrases. They are used to build the
+# permission reason for a multi-action request, so the card reads naturally
+# instead of showing English fragments inside a French sentence.
+KIND_PHRASES_FR = {
+    "messages_summary": "consulter vos messages",
+    "draft_replies": "rédiger une réponse",
+    "send_message": "envoyer un message",
+    "call": "passer un appel",
+    "whatsapp": "préparer un brouillon",
+    "note": "ajouter une note",
+    "alarm": "régler une alarme",
+    "reminder": "créer un rappel",
+    "contacts": "chercher un contact",
+    "study": "expliquer quelque chose",
+    "web_lookup": "chercher un fait public",
+    "translate": "traduire quelque chose",
+    "memory_write": "retenir quelque chose",
+    "memory_forget": "oublier quelque chose",
+    "lesson_write": "apprendre une règle",
+}
+
 _READ_PATTERNS = [
     r"\b(?:check|read|show|open|summari[sz]e|scan|explain)\s+(?:my\s+|the\s+)?(?:unread\s+)?(?:messages|inbox|sms|texts)\b",
     r"\bany\s+(?:new\s+|unread\s+)?(?:messages|texts|sms)\b",
@@ -119,17 +140,20 @@ _DRAFT_TARGET_RE = re.compile(
 # The rule is stored as a normal memory row with source="lesson" and a
 # "[Rule]" prefix, so it is visible in Trust Center and easy to delete.
 _TEACH_RE = re.compile(
-    r"^(?:please\s+)?(?:teach\s+(?:me|solizac|the\s+assistant)\s*(?:that|this)?|"
-    r"learn\s+(?:this\s+)?rule|remember\s+(?:this\s+)?rule)\s*[:\-]?\s*(.+)$",
-    re.I | re.S,
-)
-_RULE_CLAUSE_RE = re.compile(
-    r"^(?:when|if)\s+(.+?)(?:,\s*|:\s*|\s+then\s+|\s+)"
-    r"(?:then\s+)?(?:say|reply|respond|tell(?:\s+(?:them|him|her|the\s+customer))?)\b"
+    r"^(?:(?:please\s+)?(?:teach\s+(?:me|solizac|the\s+assistant)\s*(?:that|this)?|"
+    r"learn\s+(?:this\s+)?rule|remember\s+(?:this\s+)?rule)|"
+    r"(?:apprends[- ]moi|retenez?\s+(?:cette\s+)?regle|retiens\s+(?:cette\s+)?regle))"
     r"\s*[:\-]?\s*(.+)$",
     re.I | re.S,
 )
-_RULE_COLON_RE = re.compile(r"^(?:when|if)\s+(.+?)\s*:\s*(.+)$", re.I | re.S)
+_RULE_CLAUSE_RE = re.compile(
+    r"^(?:when|if|quand|si)\s+(.+?)(?:,\s*|:\s*|\s+then\s+|\s+alors\s+|\s+)"
+    r"(?:then\s+|alors\s+)?(?:say|reply|respond|tell(?:\s+(?:them|him|her|the\s+customer))?|"
+    r"dis|reponds|réponds|répond|\bdis\b)\b"
+    r"\s*[:\-]?\s*(.+)$",
+    re.I | re.S,
+)
+_RULE_COLON_RE = re.compile(r"^(?:when|if|quand|si)\s+(.+?)\s*:\s*(.+)$", re.I | re.S)
 
 _TIME_CLEANERS = [
     r"\s+\b(?:at|by)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?\b",
@@ -137,7 +161,39 @@ _TIME_CLEANERS = [
     r"\s+\b(?:tomorrow|today|tonight)\b",
     r"\s+\b(?:noon|midnight)\b",
     r"\s+\b(?:in\s+the\s+)?(?:morning|afternoon|evening)\b",
+    # French time expressions are stripped from reminder titles the same way.
+    r"\s+\b(?:a|à|pour|vers)\s+\d{1,2}(?:\s*h\s*\d{0,2}|:\d{2})?\b",
+    r"\s+\bdans\s+\d+\s+(?:minutes?|mins?|heures?|h)\b",
+    r"\s+\b(?:demain|aujourd'hui|ce soir|cet apres-midi|cet après-midi)\b",
+    r"\s+\b(?:midi|minuit)\b",
+    r"\s+\b(?:le\s+)?(?:matin|apres-midi|après-midi|soir)\b",
 ]
+
+# French input is matched accent-insensitively: "réponds" and "reponds" both
+# work, and a phone keyboard without accents is never a dead end.
+_ACCENTS = str.maketrans(
+    "àâäáãåçéèêëíìîïñóòôöõúùûüýÿœæ",
+    "aaaaaaceeeeiiiinooooouuuuyyoa",
+)
+
+
+def _fold(text: str) -> str:
+    return (text or "").lower().translate(_ACCENTS)
+
+
+def _raw_fragment(original: str, folded: str | None) -> str:
+    """Map a match found on the accent-folded copy back to the original text.
+
+    Folding maps one character to one character, so offsets stay aligned. The
+    first occurrence is always the right one here because these regexes are
+    anchored or match the leading command phrase.
+    """
+    if not folded:
+        return ""
+    start = _fold(original).find(folded)
+    if start < 0:
+        return folded
+    return original[start : start + len(folded)]
 
 
 def _strip_time(text: str) -> str:
@@ -155,6 +211,8 @@ def _strip_time(text: str) -> str:
 def _title_from(text: str, fallback: str = "Reminder") -> str:
     cleaned = _strip_time(text).strip(" .,:;-")
     cleaned = re.sub(r"^(?:to|about|that)\s+", "", cleaned, flags=re.I)
+    # French reminders naturally start with "de/d'" after "rappelle-moi".
+    cleaned = re.sub(r"^(?:de\s+|d['’])", "", cleaned, flags=re.I)
     if not cleaned:
         return fallback
     if len(cleaned) <= 42:
@@ -169,19 +227,21 @@ def parse_when(
 ) -> datetime | None:
     """Parse a small, demo-safe set of time expressions."""
     now = now or datetime.now().astimezone()
-    text = expr.lower().strip()
+    text = _fold(expr).strip()
 
-    relative = re.search(r"\bin\s+(\d+)\s*(minutes?|mins?|hours?|hrs?)\b", text)
+    relative = re.search(r"\bin\s+(\d+)\s*(minutes?|mins?|hours?|hrs?)\b", text) or re.search(
+        r"\bdans\s+(\d+)\s*(minutes?|mins?|heures?|h)\b", text
+    )
     if relative:
         amount = int(relative.group(1))
         unit = relative.group(2)
-        delta = timedelta(hours=amount) if unit.startswith("h") else timedelta(minutes=amount)
+        delta = timedelta(hours=amount) if unit.startswith(("h", "heure")) else timedelta(minutes=amount)
         return (now + delta).replace(second=0, microsecond=0)
 
     day_offset = 0
-    if "tomorrow" in text:
+    if "tomorrow" in text or "demain" in text:
         day_offset = 1
-    elif "today" in text or "tonight" in text:
+    elif "today" in text or "tonight" in text or "aujourd'hui" in text or "ce soir" in text:
         day_offset = 0
 
     hour: int | None = None
@@ -198,25 +258,30 @@ def parse_when(
         if meridiem.group(3) == "am" and hour == 12:
             hour = 0
     else:
+        # French clock forms: "15h", "15h30", "à 9 h".
+        french_clock = re.search(r"\b(\d{1,2})\s*h\s*(\d{2})?\b", text)
         clock = re.search(r"\b(\d{1,2}):(\d{2})\b", text)
-        if clock:
+        if french_clock:
+            hour = int(french_clock.group(1))
+            minute = int(french_clock.group(2) or 0)
+        elif clock:
             hour = int(clock.group(1))
             minute = int(clock.group(2))
         else:
-            bare = re.search(r"\bat\s+(\d{1,2})\b", text)
+            bare = re.search(r"\b(?:at|à|a|pour|vers)\s+(\d{1,2})\b", text)
             if bare:
                 hour = int(bare.group(1))
 
     if hour is None:
-        if "noon" in text:
+        if "noon" in text or "midi" in text:
             hour = 12
-        elif "midnight" in text:
+        elif "midnight" in text or "minuit" in text:
             hour = 0
-        elif "morning" in text:
+        elif "morning" in text or "matin" in text:
             hour = 8
-        elif "afternoon" in text:
+        elif "afternoon" in text or "apres-midi" in text:
             hour = 14
-        elif "evening" in text:
+        elif "evening" in text or "soir" in text:
             hour = 18
         elif day_offset == 1:
             hour = 9
@@ -276,7 +341,10 @@ def _provided_message(text: str) -> str | None:
     if quoted and len(quoted.group(1)) > 12:
         return quoted.group(1).strip()
     colon = re.search(
-        r"\b(?:reply|respond|draft|answer|write back)\b[^:]{0,60}:\s*(.+)$", text, re.I | re.S
+        r"\b(?:reply|respond|draft|answer|write back|reponds|réponds|redige|rédige)\b"
+        r"[^:]{0,60}:\s*(.+)$",
+        text,
+        re.I | re.S,
     )
     if colon and len(colon.group(1)) > 12:
         return colon.group(1).strip()
@@ -306,22 +374,26 @@ def _parse_lesson(text: str) -> dict[str, str] | None:
 
 
 def _tone(text: str) -> str:
-    low = text.lower()
-    if re.search(r"\b(firm|direct|assertive|strict)\b", low):
+    low = _fold(text)
+    if re.search(r"\b(firm|direct|assertive|strict|ferme|direct|assertif|strict)\b", low):
         return "firm"
-    if re.search(r"\b(casual|friendly|relaxed|short|brief)\b", low):
+    if re.search(r"\b(casual|friendly|relaxed|short|brief|amical|decontracte|desinvolte|court|bref)\b", low):
         return "casual"
     return "polite"
 
 
 def _reply_language(text: str, session_language: str) -> str:
-    low = text.lower()
-    if re.search(r"\bin\s+(swahili|kiswahili)\b", low):
+    low = _fold(text)
+    if re.search(r"\bin\s+(swahili|kiswahili)\b", low) or re.search(
+        r"\ben\s+(swahili|kiswahili)\b", low
+    ):
         return "sw"
-    if re.search(r"\bin\s+(luganda)\b", low):
+    if re.search(r"\bin\s+(luganda)\b", low) or re.search(r"\ben\s+luganda\b", low):
         return "lg"
-    if re.search(r"\bin\s+english\b", low):
+    if re.search(r"\bin\s+english\b", low) or re.search(r"\ben\s+anglais\b", low):
         return "en"
+    if re.search(r"\bin\s+french\b", low) or re.search(r"\ben\s+francais\b", low):
+        return "fr"
     return session_language
 
 
@@ -330,15 +402,17 @@ def _split_segments(text: str) -> list[str]:
     # not a second instruction.
     if ":" in text and len(text.split(":", 1)[1]) > 60:
         return [text]
-    chunks = re.split(r"\s*;\s*|\s+\bthen\b\s+", text, flags=re.I)
+    chunks = re.split(r"\s*;\s*|\s+\bthen\b\s+|\s+\bpuis\b\s+", text, flags=re.I)
     action = (
         r"(?:please\s+)?(?:add|create|make|write|jot|set|put|remind|schedule|call|"
         r"phone|ring|send|text|open|note|check|read|show|summari[sz]e|explain|"
-        r"translate|remember|forget|play)\b"
+        r"translate|remember|forget|play|"
+        r"ajoute|crée|cree|ecris|écris|mets|met|rappelle|appelle|envoie|ouvre|"
+        r"note|verifie|vérifie|lis|montre|resume|résume|explique|traduis)\b"
     )
     parts: list[str] = []
     for chunk in chunks:
-        pieces = re.split(rf"\s+\band\s+(?={action})", chunk, flags=re.I)
+        pieces = re.split(rf"\s+\band\s+(?={action})|\s+\bet\s+(?={action})", chunk, flags=re.I)
         parts.extend(piece.strip() for piece in pieces if piece.strip())
     return parts
 
@@ -360,7 +434,11 @@ def plan(text: str, language: str, ctx: dict[str, Any]) -> Plan:
                 text=raw,
                 language=language,
                 meta={**lesson, "text": raw},
-                reason="You taught me a rule to use later.",
+                reason=(
+                    "Vous m'avez appris une règle à réutiliser."
+                    if language == "fr"
+                    else "You taught me a rule to use later."
+                ),
             )
 
     memory = re.match(r"^(?:please\s+)?remember\s+that\s+(.+)$", raw, re.I | re.S)
@@ -376,13 +454,38 @@ def plan(text: str, language: str, ctx: dict[str, Any]) -> Plan:
         memory = re.match(
             r"^(?:please\s+)?jjukira\s+nti\s+(.+)$", raw, re.I | re.S
         )
+    if not memory:
+        # French input is matched on a folded copy; slice the original so the
+        # saved memory keeps the user's own spelling and accents.
+        flat = _fold(raw)
+        french_memory = re.match(
+            r"^(?:souviens[- ]toi|rappelle[- ]toi)\s+(?:que|qu['’])\s*(.+)$", flat, re.S
+        ) or re.match(r"^(?:garde|retiens)\s+en\s+memoire\s+(?:que\s+)?(.+)$", flat, re.S)
+        if french_memory:
+            memory = french_memory
+            memory_text = raw[french_memory.start(1):french_memory.end(1)].strip()
+            return Plan(
+                kind="memory_write",
+                text=raw,
+                language=language,
+                meta={"memory": memory_text},
+                reason=(
+                    "Vous m'avez demandé de retenir quelque chose."
+                    if language == "fr"
+                    else "You asked me to remember something."
+                ),
+            )
     if memory:
         return Plan(
             kind="memory_write",
             text=raw,
             language=language,
             meta={"memory": memory.group(1).strip()},
-            reason="You asked me to remember something.",
+            reason=(
+                "Vous m'avez demandé de retenir quelque chose."
+                if language == "fr"
+                else "You asked me to remember something."
+            ),
         )
 
     forget = re.match(r"^(?:please\s+)?forget\s+that\s+(.+)$", raw, re.I | re.S)
@@ -398,13 +501,36 @@ def plan(text: str, language: str, ctx: dict[str, Any]) -> Plan:
         forget = re.match(
             r"^(?:please\s+)?erabira\s+nti\s+(.+)$", raw, re.I | re.S
         )
+    if not forget:
+        flat = _fold(raw)
+        french_forget = re.match(
+            r"^(?:oublie|efface)\s+(?:que\s+|la\s+memoire\s+de\s+|le\s+souvenir\s+de\s+)?(.+)$",
+            flat,
+            re.S,
+        )
+        if french_forget:
+            return Plan(
+                kind="memory_forget",
+                text=raw,
+                language=language,
+                meta={"query": raw[french_forget.start(1):french_forget.end(1)].strip()},
+                reason=(
+                    "Vous m'avez demandé d'oublier quelque chose."
+                    if language == "fr"
+                    else "You asked me to forget something."
+                ),
+            )
     if forget:
         return Plan(
             kind="memory_forget",
             text=raw,
             language=language,
             meta={"query": forget.group(1).strip()},
-            reason="You asked me to forget something.",
+            reason=(
+                "Vous m'avez demandé d'oublier quelque chose."
+                if language == "fr"
+                else "You asked me to forget something."
+            ),
         )
 
     segments = _split_segments(raw)
@@ -452,11 +578,22 @@ def plan(text: str, language: str, ctx: dict[str, Any]) -> Plan:
     else:
         kind = "multi"
         meta = {"segments": [part.meta.get("text", "") for part in parts]}
-        phrases = [KIND_PHRASES.get(part.kind, part.kind) for part in parts]
-        if len(phrases) == 2:
-            reason = f"You asked me to {phrases[0]} and {phrases[1]}."
+        if language == "fr":
+            phrases = [KIND_PHRASES_FR.get(part.kind, part.kind) for part in parts]
+            if len(phrases) == 2:
+                reason = f"Vous m'avez demandé de {phrases[0]} et de {phrases[1]}."
+            else:
+                reason = (
+                    "Vous m'avez demandé de "
+                    + ", de ".join(phrases[:-1])
+                    + f" et de {phrases[-1]}."
+                )
         else:
-            reason = "You asked me to " + ", ".join(phrases[:-1]) + f" and {phrases[-1]}."
+            phrases = [KIND_PHRASES.get(part.kind, part.kind) for part in parts]
+            if len(phrases) == 2:
+                reason = f"You asked me to {phrases[0]} and {phrases[1]}."
+            else:
+                reason = "You asked me to " + ", ".join(phrases[:-1]) + f" and {phrases[-1]}."
 
     return Plan(
         kind=kind,
@@ -470,7 +607,7 @@ def plan(text: str, language: str, ctx: dict[str, Any]) -> Plan:
 
 
 def _localized_segment(
-    s: str, language: str, contacts: list[dict]
+    s: str, language: str, contacts: list[dict], now: datetime | None = None
 ) -> PlanPart | None:
     """Small, curated Swahili and Luganda command set for the live demo.
 
@@ -479,7 +616,273 @@ def _localized_segment(
     else. The same consent checks apply to every route.
     """
     low = s.lower()
+    fr = _fold(s)
     calls: list[dict] = []
+
+    # --- French command set -----------------------------------------------
+    # Accent-insensitive on purpose: a French user on a phone keyboard may not
+    # type accents, and both spellings must reach the same consent-checked tool.
+    if language == "fr":
+        # Explicit "brouillon de message" comes before the inbox reader so the
+        # word "message" inside "brouillon de message" is not read as an inbox
+        # request. It also beats draft-a-reply for the same reason.
+        draft = re.match(
+            r"^(?:ouvre|ouvrir|prepare|commence)\s+(?:un\s+)?brouillon"
+            r"(?:\s+de\s+message)?(?:\s+(?:avec|pour|a)\s+(.+))?$",
+            fr,
+        )
+        if draft:
+            name = _clean_target(
+                _raw_fragment(s, draft.group(1)) if draft.group(1) else ""
+            )
+            contact = _find_contact(name, contacts) if name else None
+            resolved = contact["name"] if contact else name or None
+            calls.append({"tool": "apps.open", "args": {"name": resolved}})
+            return PlanPart(
+                kind="whatsapp",
+                meta={"_calls": calls, "name": resolved, "text": s},
+                reason=(
+                    f"Vous m'avez demandé de préparer un brouillon de message pour {sentence_name(resolved)}."
+                    if resolved
+                    else "Vous m'avez demandé de préparer un brouillon de message."
+                ),
+            )
+
+        read = re.search(
+            r"\b(?:lis|lire|ouvre|ouvrir|verifie|montre|regarde|resume|fais\s+le\s+point\s+sur)\b"
+            r".*\b(?:messages?|boite|inbox|sms|textos?)\b",
+            fr,
+        ) or re.search(r"\b(?:des|de\s+nouveaux|nouveaux)\s+messages\b", fr)
+        if read:
+            contact = _find_contact(s, contacts)
+            calls.append(
+                {
+                    "tool": "messages.list",
+                    "args": {
+                        "unread_only": True,
+                        "limit": 10,
+                        **({"contact": contact["name"]} if contact else {}),
+                    },
+                }
+            )
+            return PlanPart(
+                kind="messages_summary",
+                meta={
+                    "_calls": calls,
+                    "contact": contact["name"] if contact else None,
+                    "text": s,
+                },
+                reason=(
+                    f"Vous m'avez demandé de vérifier vos messages de {sentence_name(contact['name'])}."
+                    if contact
+                    else "Vous m'avez demandé de vérifier vos messages."
+                ),
+            )
+
+        reply_draft = re.match(
+            r"^(?:aide[- ]moi\s+a\s+)?(?:reponds|repondre|redige|rediger)\s+"
+            r"(?:une\s+reponse\s+)?(?:a|pour|au|aux)?\s*(.+)$",
+            fr,
+        ) or re.match(
+            r"^(?:que\s+dois[- ]je\s+repondre|quoi\s+repondre)\s+(?:a)?\s*(.+)$", fr
+        )
+        if reply_draft:
+            rest = _raw_fragment(s, reply_draft.group(1))
+            contact = _find_contact(rest, contacts)
+            calls.append(
+                {
+                    "tool": "messages.list",
+                    "args": {
+                        "unread_only": True,
+                        "limit": 1,
+                        **({"contact": contact["name"]} if contact else {}),
+                    },
+                }
+            )
+            target = contact["name"] if contact else None
+            return PlanPart(
+                kind="draft_replies",
+                meta={
+                    "_calls": calls,
+                    "provided_text": _provided_message(s),
+                    "contact": target,
+                    "tone": _tone(s),
+                    "reply_language": _reply_language(s, language),
+                    "text": s,
+                },
+                reason=(
+                    f"Vous m'avez demandé de vous aider à répondre à {sentence_name(target)}."
+                    if target
+                    else "Vous m'avez demandé de vous aider à répondre à un message."
+                ),
+            )
+
+        call = re.match(
+            r"^(?:appelle|appeler|telephone|telephoner)\s+(?:a\s+)?(.+)$", fr
+        )
+        if call:
+            target = _clean_target(_raw_fragment(s, call.group(1)))
+            contact = _find_contact(target, contacts)
+            name = contact["name"] if contact else target
+            if not name:
+                return PlanPart(
+                    kind="call", clarification="Qui dois-je appeler ?"
+                )
+            calls.append({"tool": "phone.call", "args": {"name": name}})
+            return PlanPart(
+                kind="call",
+                meta={"_calls": calls, "name": name, "text": s},
+                reason=f"Vous m'avez demandé d'appeler {sentence_name(name)}.",
+            )
+
+        note = re.match(
+            r"^(?:ajoute|ajouter|ecris|prends|cree)\s+(?:un|une)?\s*"
+            r"(?:note|pense[- ]bete)\s*(?:que|:|disant)?\s*(.+)$",
+            fr,
+        ) or re.match(r"^note\s*[:\-]\s*(.+)$", fr)
+        if note:
+            body = _raw_fragment(s, note.group(1)).strip(" .,:;-")
+            title = _title_from(body, fallback="Note")
+            calls.append(
+                {"tool": "notes.create", "args": {"title": title, "body": body}}
+            )
+            return PlanPart(
+                kind="note",
+                meta={"_calls": calls, "title": title, "body": body, "text": s},
+                reason=f"Vous m'avez demandé d'ajouter une note : {title}.",
+            )
+
+        reminder = re.match(
+            r"^(?:rappelle[- ]moi|pense\s+a\s+me\s+rappeler)\s+(?:de\s+)?(.+)$", fr
+        ) or re.match(
+            r"^(?:cree|ajoute|mets)\s+(?:un\s+)?rappel\s+(?:pour|a)?\s*(.+)$", fr
+        )
+        if reminder:
+            body = _raw_fragment(s, reminder.group(1))
+            when = parse_when(body, now)
+            defaulted = False
+            if not when:
+                when = (now + timedelta(hours=1)).replace(second=0, microsecond=0)
+                defaulted = True
+            title = _title_from(body, fallback="Rappel")
+            calls.append(
+                {
+                    "tool": "calendar.create",
+                    "args": {
+                        "title": title,
+                        "start_at": when.isoformat(timespec="seconds"),
+                        "duration_min": 30,
+                    },
+                }
+            )
+            return PlanPart(
+                kind="reminder",
+                meta={
+                    "_calls": calls,
+                    "title": title,
+                    "start_at": when.isoformat(timespec="seconds"),
+                    "defaulted_time": defaulted,
+                    "text": s,
+                },
+                reason=f"Vous m'avez demandé de définir un rappel : {title}.",
+            )
+
+        alarm = re.match(
+            r"^(?:mets|met|regle|programme)\s+(?:une\s+)?alarme\s+(?:pour|a)?\s*(.+)$",
+            fr,
+        ) or re.match(r"^(?:reveille[- ]moi)\s+(?:a)?\s*(.+)$", fr)
+        if alarm:
+            when = parse_when(_raw_fragment(s, alarm.group(1)), now, default_am=True)
+            if not when:
+                return PlanPart(
+                    kind="alarm",
+                    clarification="Pour quelle heure veux-tu l'alarme ?",
+                )
+            calls.append(
+                {
+                    "tool": "alarms.create",
+                    "args": {"time": when.strftime("%H:%M"), "label": "Alarme"},
+                }
+            )
+            return PlanPart(
+                kind="alarm",
+                meta={"_calls": calls, "time": when.isoformat(timespec="seconds")},
+                reason=f"Vous m'avez demandé de régler une alarme à {when.strftime('%H:%M')}.",
+            )
+
+        send = re.match(
+            r"^(?:envoie|envoyer)\s+(?:un\s+)?(?:message|sms|texto)\s+(?:a|pour)\s+"
+            r"(.+?)\s+(?:disant|qui\s+dit|:)\s*(.+)$",
+            fr,
+        )
+        if send:
+            target = _clean_target(_raw_fragment(s, send.group(1)))
+            body = _raw_fragment(s, send.group(2)).strip()
+            calls.append(
+                {
+                    "tool": "messages.send",
+                    "args": {"name": target, "body": body, "channel": "sms"},
+                }
+            )
+            return PlanPart(
+                kind="send_message",
+                meta={
+                    "_calls": calls,
+                    "preview": {"to": target, "body": body},
+                    "text": s,
+                },
+                reason=f"Vous m'avez demandé d'envoyer un message à {target}.",
+            )
+
+        contact_lookup = re.match(
+            r"^(?:numero|trouve\s+le\s+contact|cherche\s+le\s+contact)\s+(?:de|pour)\s+(.+)$",
+            fr,
+        )
+        if contact_lookup:
+            query = _clean_target(_raw_fragment(s, contact_lookup.group(1)))
+            if len(query) >= 2:
+                calls.append({"tool": "contacts.search", "args": {"query": query}})
+                return PlanPart(
+                    kind="contacts",
+                    meta={"_calls": calls, "query": query, "text": s},
+                    reason=f"Vous m'avez demandé de chercher « {query} » dans vos contacts.",
+                )
+
+        study = re.match(
+            r"^(?:explique[- ]moi|explique|expliquer|resume|resumer|"
+            r"aide[- ]moi\s+a\s+comprendre)\s+(.+)$",
+            fr,
+        )
+        if study:
+            return PlanPart(
+                kind="study",
+                meta={
+                    "text": _raw_fragment(s, study.group(1)).strip(),
+                    "prompt": s,
+                },
+                reason="Vous m'avez demandé d'expliquer quelque chose.",
+            )
+
+        translate = re.match(
+            r"^(?:traduis|traduire)\s+(.+?)\s+(?:en|vers)\s+"
+            r"(francais|anglais|swahili|kiswahili|luganda)\s*[.!?]*$",
+            fr,
+        )
+        if translate:
+            source = _raw_fragment(s, translate.group(1)).strip()
+            target_name = translate.group(2)
+            target = {
+                "francais": "fr",
+                "anglais": "en",
+                "swahili": "sw",
+                "kiswahili": "sw",
+                "luganda": "lg",
+            }[target_name]
+            return PlanPart(
+                kind="translate",
+                meta={"text": source, "target": target, "prompt": s},
+                reason="Vous m'avez demandé de traduire quelque chose.",
+            )
 
     # --- read the inbox ----------------------------------------------------
     sw_read = re.search(r"\b(?:angalia|soma|onyesha|nina)\b.*\b(?:ujumbe|sms)\b", low)
@@ -1090,7 +1493,7 @@ def _segment_plan(
     low = s.lower()
     calls: list[dict] = []
 
-    localized = _localized_segment(s, language, contacts)
+    localized = _localized_segment(s, language, contacts, now)
     if localized is not None:
         return localized
 

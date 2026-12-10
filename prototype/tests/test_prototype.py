@@ -972,15 +972,42 @@ class LanguageTests(PrototypeCase):
         self.assertIn("Aucun message non lu", summary)
 
         denial_text = templates.denial("fr")
-        self.assertIn("Aucun probleme", denial_text)
+        self.assertIn("Aucun problème", denial_text)
 
         fallback = templates.translate_fallback("Please reply to Amina.", "fr")
-        self.assertIn("modele", fallback)
+        self.assertIn("modèle", fallback)
 
     async def test_french_draft_reply(self) -> None:
         drafts = templates._reply_set_demo("the denim jacket", "Amina K.", "fr")
         self.assertTrue(drafts)
         self.assertIn("Bonjour", drafts[0]["text"])
+        self.assertIn("veste en jean", drafts[0]["text"].lower())
+
+    async def test_french_permission_card_and_summary(self) -> None:
+        response = await self.ask("Vérifie mes messages.", "fr")
+        self.assertEqual(response["type"], "permission_required")
+        self.assertIn("demandé de vérifier vos messages", response["permission"]["reason"])
+        self.assertEqual(
+            [scope["label"] for scope in response["permission"]["scopes"]],
+            ["Lire les messages"],
+        )
+        approved = await self.decide(response, "once")
+        self.assertEqual(approved["type"], "answer")
+        self.assertIn("3 messages non lus", approved["reply"])
+
+    async def test_french_memory_write_and_scenarios(self) -> None:
+        response = await self.ask("Souviens-toi que je préfère les réponses polies.", "fr")
+        self.assertEqual(response["type"], "answer")
+        self.assertIn("retenir", response["reply"])
+        memories = orchestrator.list_memories(self.session_id)
+        self.assertTrue(
+            any("je préfère les réponses polies" in item["text"] for item in memories)
+        )
+
+        scenarios = orchestrator.build_scenarios(self.session_id, "fr")
+        labels = [scenario["label"] for scenario in scenarios]
+        self.assertIn("Vérifier les messages", labels)
+        self.assertIn("Planifier ma soirée", labels)
 
     async def test_luganda_call_and_note(self) -> None:
         call = await self.ask("Nkube Mama.", "lg")
@@ -1058,6 +1085,34 @@ class PlannerTests(unittest.TestCase):
             self.ctx,
         )
         self.assertEqual(plan.parts[0].meta["reply_language"], "lg")
+
+    def test_french_call_reason_is_localized(self) -> None:
+        plan = planner.plan("Appelle Maman.", "fr", self.ctx)
+        self.assertEqual(plan.kind, "call")
+        self.assertEqual(plan.calls[0].args["name"], "Mama")
+        self.assertIn("demandé d'appeler Mama", plan.reason)
+
+    def test_french_multi_intent_reason_is_localized(self) -> None:
+        plan = planner.plan(
+            "Rappelle-moi d'appeler Maman à 17h et ajoute une note pour acheter du lait.",
+            "fr",
+            self.ctx,
+        )
+        self.assertEqual(plan.kind, "multi")
+        self.assertEqual([part.kind for part in plan.parts], ["reminder", "note"])
+        self.assertIn("créer un rappel", plan.reason)
+        self.assertIn("ajouter une note", plan.reason)
+
+    def test_french_time_parsing_is_accent_insensitive(self) -> None:
+        now = self.ctx["now"]
+        self.assertEqual(
+            planner.parse_when("dans 10 minutes", now).strftime("%H:%M"),
+            "09:10",
+        )
+        self.assertEqual(
+            planner.parse_when("demain a 15h30", now).strftime("%Y-%m-%d %H:%M"),
+            "2026-12-03 15:30",
+        )
 
     def test_teach_rule_parses_trigger_and_response(self) -> None:
         plan = planner.plan(
