@@ -30,6 +30,17 @@ services:
         value: "4"
       - key: SOLIZAC_DB
         value: /var/data/solizac.db
+      # Verified snapshots at startup and every 24h on the persistent disk.
+      # Copy the newest one off Render too: same-disk backups are not disaster
+      # recovery for a lost disk.
+      - key: SOLIZAC_BACKUP_ENABLED
+        value: "1"
+      - key: SOLIZAC_BACKUP_DIR
+        value: /var/data/backups
+      - key: SOLIZAC_BACKUP_KEEP
+        value: "7"
+      - key: SOLIZAC_BACKUP_HOURS
+        value: "24"
       - key: SOLIZAC_SEED_DEMO
         value: "0"
       - key: SOLIZAC_DEMO_MODE

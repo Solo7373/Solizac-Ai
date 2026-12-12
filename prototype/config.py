@@ -234,6 +234,25 @@ SMTP_STARTTLS = _env_flag(
 ) and not SMTP_SSL
 SMTP_TIMEOUT_SECONDS = float(os.environ.get("SOLIZAC_SMTP_TIMEOUT", "20"))
 
+# --- Backups ------------------------------------------------------------
+# The hosted app keeps accounts and chats on one persistent disk, so a daily
+# consistent snapshot is the difference between a bad deploy and a lost
+# workspace. Production enables this automatically; local runs stay quiet.
+BACKUP_ENABLED = _env_flag(
+    "SOLIZAC_BACKUP_ENABLED", "1" if IS_PRODUCTION else "0"
+)
+# None means "next to the active database", which keeps tests and local
+# overrides from writing into the default data folder.
+BACKUP_DIR = (
+    Path(os.environ["SOLIZAC_BACKUP_DIR"])
+    if os.environ.get("SOLIZAC_BACKUP_DIR")
+    else None
+)
+BACKUP_KEEP = max(1, int(os.environ.get("SOLIZAC_BACKUP_KEEP", "7")))
+BACKUP_INTERVAL_HOURS = max(
+    1.0, float(os.environ.get("SOLIZAC_BACKUP_HOURS", "24"))
+)
+
 LANGUAGES = [
     {"code": "en", "label": "English", "native": "English"},
     {"code": "sw", "label": "Swahili", "native": "Kiswahili"},

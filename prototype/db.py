@@ -307,6 +307,11 @@ def connect() -> sqlite3.Connection:
     return conn
 
 
+def path() -> Path:
+    """Return the database file currently in use (configured by the app/tests)."""
+    return _DB_PATH
+
+
 @contextmanager
 def cursor() -> Iterator[sqlite3.Cursor]:
     conn = connect()

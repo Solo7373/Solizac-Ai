@@ -26,7 +26,20 @@ os.environ.setdefault("SOLIZAC_BACKEND", "demo")
 
 from fastapi.testclient import TestClient
 
-from prototype import attachments, auth, compose, config, consent, db, orchestrator, llm, planner, templates
+from prototype import (
+    account,
+    attachments,
+    auth,
+    backup,
+    compose,
+    config,
+    consent,
+    db,
+    llm,
+    orchestrator,
+    planner,
+    templates,
+)
 from prototype.app import create_app
 from prototype.planner import ToolCall
 from prototype.tools import registry, web
@@ -1963,6 +1976,273 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(deleted.status_code, 200)
             missing = client.delete(f"/api/attachments/att_missing&session_id={session_id}")
             self.assertEqual(missing.status_code, 404)
+
+
+class AccountLifecycleTests(unittest.TestCase):
+    """The export and deletion promises are tested against two real accounts."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.db_path = Path(self._tmp.name) / "solizac-account.db"
+        db.configure(self.db_path)
+        db.init()
+        self.user = auth.register_email_user("mine@example.com", "Mine Tester")
+        self.other = auth.register_email_user("other@example.com", "Other Tester")
+        # Keep the fixture exact: the demo seed is a product feature, not data
+        # this test wants to reason about.
+        with mock.patch.object(config, "SEED_DEMO", False):
+            self.session = auth.ensure_user_session(self.user["id"], "en")
+            self.other_session = auth.ensure_user_session(self.other["id"], "en")
+        self.token, _expires = auth.create_auth_session(self.user["id"])
+        self._seed(self.session["id"], "mine")
+        self._seed(self.other_session["id"], "other")
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _seed(self, session_id: str, label: str) -> None:
+        now = db.now_iso()
+        db.execute(
+            "INSERT INTO chat_messages (session_id, role, content, created_at) "
+            "VALUES (?, 'user', ?, ?)",
+            (session_id, f"private {label}", now),
+        )
+        db.execute(
+            "INSERT INTO memories (session_id, text, created_at) VALUES (?, ?, ?)",
+            (session_id, f"memory {label}", now),
+        )
+        db.execute(
+            "INSERT INTO notes (session_id, title, body, created_at) "
+            "VALUES (?, ?, ?, ?)",
+            (session_id, f"note {label}", f"body {label}", now),
+        )
+        db.execute(
+            "INSERT INTO audit (session_id, event, created_at) VALUES (?, 'test.event', ?)",
+            (session_id, now),
+        )
+
+    def _count(self, table: str, session_id: str) -> int:
+        row = db.fetchone(
+            f"SELECT COUNT(*) AS n FROM {table} WHERE session_id = ?",
+            (session_id,),
+        )
+        return int(row["n"]) if row else 0
+
+    def test_every_session_scoped_table_is_covered(self) -> None:
+        """A future workspace table must join the export/deletion list."""
+        conn = db.connect()
+        try:
+            names = [
+                row["name"]
+                for row in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table' "
+                    "AND name NOT LIKE 'sqlite_%'"
+                )
+            ]
+            scoped = {
+                name
+                for name in names
+                if any(
+                    column["name"] == "session_id"
+                    for column in conn.execute(f"PRAGMA table_info({name})")
+                )
+            }
+        finally:
+            conn.close()
+        self.assertEqual(scoped, set(account.SESSION_TABLES))
+
+    def test_export_is_scoped_and_excludes_security_material(self) -> None:
+        with TestClient(create_app(self.db_path)) as client:
+            client.cookies.set(auth.COOKIE_NAME, self.token)
+            response = client.get("/api/account/export")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("attachment", response.headers["content-disposition"])
+        payload = response.json()
+        self.assertEqual(payload["account"]["email"], "mine@example.com")
+        self.assertEqual(len(payload["workspaces"]), 1)
+        workspace = payload["workspaces"][0]
+        self.assertEqual(workspace["session"]["id"], self.session["id"])
+        self.assertEqual(workspace["chat_messages"][0]["content"], "private mine")
+        self.assertIn("memory mine", [row["text"] for row in workspace["memories"]])
+        self.assertEqual(workspace["notes"][0]["title"], "note mine")
+
+        serialized = json.dumps(payload)
+        self.assertNotIn("private other", serialized)
+        self.assertNotIn("memory other", serialized)
+        self.assertNotIn("token_hash", serialized)
+        self.assertNotIn("code_hash", serialized)
+        self.assertTrue(payload["sign_in_methods"])
+
+    def test_delete_erases_every_owned_table_and_clears_cookie(self) -> None:
+        before = {
+            table: self._count(table, self.other_session["id"])
+            for table in account.SESSION_TABLES
+        }
+        now = db.now_iso()
+        db.execute(
+            "INSERT INTO verification_codes "
+            "(id, channel, destination, code_hash, created_at, expires_at) "
+            "VALUES ('vc_test', 'email', 'mine@example.com', 'hash', ?, ?)",
+            (now, now),
+        )
+        db.execute(
+            "INSERT INTO pending_registrations "
+            "(token_hash, channel, destination, created_at, expires_at) "
+            "VALUES ('pr_test', 'email', 'mine@example.com', ?, ?)",
+            (now, now),
+        )
+        db.execute(
+            "UPDATE users SET phone = '+254700000000' WHERE id = ?",
+            (self.user["id"],),
+        )
+        db.execute(
+            "INSERT INTO verification_codes "
+            "(id, channel, destination, code_hash, created_at, expires_at) "
+            "VALUES ('vc_phone', 'sms', '+254700000000', 'hash', ?, ?)",
+            (now, now),
+        )
+
+        with TestClient(create_app(self.db_path)) as client:
+            client.cookies.set(auth.COOKIE_NAME, self.token)
+            response = client.request(
+                "DELETE", "/api/account", json={"confirm": "Supprimer"}
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(response.json()["deleted"])
+            status = client.get("/api/auth/status").json()
+
+        self.assertFalse(status["authenticated"])
+        self.assertIsNone(
+            db.fetchone("SELECT id FROM users WHERE id = ?", (self.user["id"],))
+        )
+        self.assertIsNotNone(
+            db.fetchone("SELECT id FROM users WHERE id = ?", (self.other["id"],))
+        )
+        self.assertEqual(
+            db.fetchone(
+                "SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?",
+                (self.user["id"],),
+            )["n"],
+            0,
+        )
+        self.assertEqual(
+            db.fetchone(
+                "SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?",
+                (self.other["id"],),
+            )["n"],
+            1,
+        )
+        for table in account.SESSION_TABLES:
+            self.assertEqual(self._count(table, self.session["id"]), 0, table)
+            self.assertEqual(
+                self._count(table, self.other_session["id"]), before[table], table
+            )
+        self.assertEqual(
+            db.fetchone(
+                "SELECT COUNT(*) AS n FROM auth_sessions WHERE user_id = ?",
+                (self.user["id"],),
+            )["n"],
+            0,
+        )
+        self.assertEqual(
+            db.fetchone(
+                "SELECT COUNT(*) AS n FROM user_identities WHERE user_id = ?",
+                (self.user["id"],),
+            )["n"],
+            0,
+        )
+        self.assertEqual(
+            db.fetchone(
+                "SELECT COUNT(*) AS n FROM verification_codes "
+                "WHERE destination = 'mine@example.com'"
+            )["n"],
+            0,
+        )
+        self.assertEqual(
+            db.fetchone(
+                "SELECT COUNT(*) AS n FROM verification_codes "
+                "WHERE destination = '+254700000000'"
+            )["n"],
+            0,
+        )
+        self.assertEqual(
+            db.fetchone(
+                "SELECT COUNT(*) AS n FROM pending_registrations "
+                "WHERE destination = 'mine@example.com'"
+            )["n"],
+            0,
+        )
+
+    def test_delete_requires_a_typed_confirmation(self) -> None:
+        with TestClient(create_app(self.db_path)) as client:
+            client.cookies.set(auth.COOKIE_NAME, self.token)
+            refused = client.request(
+                "DELETE", "/api/account", json={"confirm": "please"}
+            )
+            self.assertEqual(refused.status_code, 400)
+            self.assertIsNotNone(
+                db.fetchone("SELECT id FROM users WHERE id = ?", (self.user["id"],))
+            )
+            self.assertEqual(self._count("chat_messages", self.session["id"]), 1)
+
+        with TestClient(create_app(self.db_path)) as client:
+            self.assertEqual(client.get("/api/account/export").status_code, 401)
+            self.assertEqual(
+                client.request(
+                    "DELETE", "/api/account", json={"confirm": "DELETE"}
+                ).status_code,
+                401,
+            )
+
+
+class BackupTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.db_path = Path(self._tmp.name) / "solizac-backup.db"
+        self.backups = Path(self._tmp.name) / "backups"
+        db.configure(self.db_path)
+        db.init()
+        self.user = auth.register_email_user("backup@example.com", "Backup Tester")
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def test_backup_restore_round_trip(self) -> None:
+        target = backup.create_backup(self.db_path, self.backups, keep=2)
+        backup.verify_backup(target)
+        self.assertTrue(target.is_file())
+
+        db.execute(
+            "UPDATE users SET name = 'Changed' WHERE id = ?", (self.user["id"],)
+        )
+        self.assertEqual(
+            db.fetchone("SELECT name FROM users WHERE id = ?", (self.user["id"],))[
+                "name"
+            ],
+            "Changed",
+        )
+
+        safety = backup.restore_backup(target, self.db_path)
+        restored = db.fetchone(
+            "SELECT name FROM users WHERE id = ?", (self.user["id"],)
+        )
+        self.assertEqual(restored["name"], "Backup Tester")
+        self.assertTrue(safety.is_file())
+        backup.verify_backup(safety)
+
+    def test_retention_and_corrupt_backup_detection(self) -> None:
+        for _ in range(3):
+            backup.create_backup(self.db_path, self.backups, keep=2)
+        kept = list(self.backups.glob("*.db"))
+        self.assertEqual(len(kept), 2)
+
+        corrupt = self.backups / "corrupt.db"
+        corrupt.write_text("not a sqlite database", encoding="utf-8")
+        with self.assertRaises(backup.BackupError):
+            backup.verify_backup(corrupt)
+        with self.assertRaises(backup.BackupError):
+            backup.create_backup(self.backups / "missing.db", self.backups)
 
 
 if __name__ == "__main__":

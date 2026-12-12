@@ -76,6 +76,10 @@ start commands above, health check `/api/health`, and a 1 GB disk mounted at
 | --- | --- |
 | `SOLIZAC_ENV` | `production` |
 | `SOLIZAC_DB` | `/var/data/solizac.db` |
+| `SOLIZAC_BACKUP_ENABLED` | `1` |
+| `SOLIZAC_BACKUP_DIR` | `/var/data/backups` |
+| `SOLIZAC_BACKUP_KEEP` | `7` |
+| `SOLIZAC_BACKUP_HOURS` | `24` |
 | `SOLIZAC_SEED_DEMO` | `0` |
 | `SOLIZAC_DEMO_MODE` | `0` |
 | `SOLIZAC_DEV_LOGIN` | `0` |
@@ -105,6 +109,20 @@ key-rotation and failover details.
 their defaults (10 minutes, 45 seconds, 5 tries). Production always disables
 `SOLIZAC_OTP_DEBUG`, so a code is never returned in the API response there.
 
+With `SOLIZAC_BACKUP_ENABLED=1`, the app writes a verified SQLite snapshot at
+startup and every 24 hours, keeping seven copies in `/var/data/backups`. That is
+backup against a bad write, not against losing the disk: copy the newest
+snapshot off Render on a schedule. To check or restore manually from the Render
+shell:
+
+```bash
+python scripts/backup_db.py --verify /var/data/backups/solizac-backup-....db
+# Stop the web service first, then:
+python scripts/backup_db.py --restore /var/data/backups/solizac-backup-....db
+```
+
+A restore first copies the current database to `solizac.db.before-restore`.
+
 Do **not** set `SOLIZAC_PUBLIC_URL` while using the `onrender.com` address.
 Render sets `RENDER_EXTERNAL_URL`; the app uses it for redirects. Set
 `SOLIZAC_PUBLIC_URL=https://your-domain.com` only after the custom domain is
@@ -128,6 +146,11 @@ attached and DNS is live.
    `/api/health` reports `degraded`. Without a key, the demo engine answers.
 8. Sign out. `/api/bootstrap` returns 401 and the sign-in card returns.
 9. Sign in again with the same address and confirm the chat history is intact.
+10. Open **Trust Center → Account** and download the JSON export. Confirm it
+    contains your workspace and no session-token or verification-code hashes.
+11. If you created a throwaway account, delete it there. The app signs out at
+    once and the address can register cleanly again. Do not delete your only
+    real account while testing.
 
 To test the whole flow locally before SMTP exists, run in development mode.
 The server prints the code and shows a **Local test code** line on the card.

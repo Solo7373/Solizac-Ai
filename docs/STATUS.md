@@ -21,6 +21,10 @@ still missing, and what is blocked on accounts, credentials or decisions.
   45-second request budget, a concurrency cap, truthful audit engine labels,
   a degraded health state and a visible degraded badge.
 - Automated tests, Render blueprint and deployment/privacy/demo docs.
+- Account data export and typed-confirmation deletion, including a full
+  workspace export and one-transaction erase of account-owned rows.
+- Verified SQLite backups at startup and daily in production, with retention,
+  manual verify/restore commands and an off-instance copy recommendation.
 
 ## Not built yet
 
@@ -41,12 +45,10 @@ still missing, and what is blocked on accounts, credentials or decisions.
 5. **Uptime monitoring.** Add an external monitor that checks the JSON body of
    `/api/health` for `"status":"degraded"` and alerts. Render's own health check
    only keeps the process alive; it does not tell anyone Gemini stopped serving.
-6. **Account lifecycle.** Audit export exists, but there is no delete-account
-   endpoint, no full personal-data export, and no written retention policy.
-7. **Backups.** Nothing schedules or verifies backups of
-   `/var/data/solizac.db`. Before real accounts exist, add a daily copy, an
-   off-instance retention window and a restore drill.
-8. **Legal pages.** Privacy policy and terms are not published as pages.
+6. **Off-instance backup copy.** The app now snapshots the database to the same
+   Render disk. Copy the newest snapshot to separate storage on a schedule and
+   rehearse a restore; same-disk copies do not survive losing the disk.
+7. **Legal pages.** Privacy policy and terms are not published as pages.
 
 ### P1 - reliability, security and scale
 

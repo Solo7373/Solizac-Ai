@@ -7,8 +7,9 @@ account's data.
 """
 from __future__ import annotations
 
+import asyncio
 import urllib.parse
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +18,17 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import attachments, auth, config, consent, db, orchestrator, verification
+from . import (
+    account,
+    attachments,
+    auth,
+    backup,
+    config,
+    consent,
+    db,
+    orchestrator,
+    verification,
+)
 from .llm import get_backend
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -45,6 +56,10 @@ class ActionRequest(BaseModel):
 
 class RevokeRequest(BaseModel):
     session_id: str | None = None
+
+
+class AccountDeleteRequest(BaseModel):
+    confirm: str = ""
 
 
 class EmailStartRequest(BaseModel):
@@ -103,7 +118,25 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         auth.cleanup_auth_sessions()
         verification.cleanup_expired()
         attachments.cleanup_expired()
-        yield
+        # One verified snapshot at startup, then daily. Disabled locally by
+        # default so tests do not write backup files next to their temp DBs.
+        backup_task: asyncio.Task[None] | None = None
+        if config.BACKUP_ENABLED:
+            backup_task = asyncio.create_task(
+                backup.backup_loop(
+                    db.path(),
+                    config.BACKUP_DIR or (db.path().parent / "backups"),
+                    config.BACKUP_KEEP,
+                    config.BACKUP_INTERVAL_HOURS,
+                )
+            )
+        try:
+            yield
+        finally:
+            if backup_task is not None:
+                backup_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await backup_task
 
     app = FastAPI(
         title=config.APP_NAME,
@@ -390,6 +423,49 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
     async def logout(request: Request):
         auth.revoke_auth_session(request.cookies.get(auth.COOKIE_NAME))
         response = JSONResponse({"ok": True})
+        auth.clear_auth_cookie(response)
+        return response
+
+    # ------------------------------------------------------------- account
+    #
+    # Export and deletion resolve the account from the signed-in cookie, never
+    # from a browser-supplied id. Deletion is one transaction and clears the
+    # cookie only after the database commit succeeds.
+
+    @app.get("/api/account/export")
+    async def account_export(user: dict[str, Any] = Depends(_require_user)):
+        try:
+            payload = account.export_account(user["id"])
+        except account.AccountNotFound as exc:
+            raise HTTPException(
+                status_code=401, detail="Sign in to continue."
+            ) from exc
+        stamp = db.now_iso()[:10].replace("-", "")
+        response = JSONResponse(payload)
+        response.headers["Content-Disposition"] = (
+            f'attachment; filename="solizac-account-{stamp}.json"'
+        )
+        return response
+
+    @app.delete("/api/account")
+    async def account_delete(
+        payload: AccountDeleteRequest,
+        user: dict[str, Any] = Depends(_require_user),
+    ):
+        # A typed confirmation makes an accidental click or a replayed request
+        # harmless. French callers can use either word.
+        if payload.confirm.strip().upper() not in {"DELETE", "SUPPRIMER"}:
+            raise HTTPException(
+                status_code=400,
+                detail="Type DELETE or SUPPRIMER to confirm account deletion.",
+            )
+        try:
+            result = account.delete_account(user["id"])
+        except account.AccountNotFound as exc:
+            raise HTTPException(
+                status_code=401, detail="Sign in to continue."
+            ) from exc
+        response = JSONResponse(result)
         auth.clear_auth_cookie(response)
         return response
 

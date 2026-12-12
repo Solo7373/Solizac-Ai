@@ -94,10 +94,32 @@ rules to a demo web workspace:
   analysis surfaces.
 
 Production hardening still needs a real device bridge (to replace the simulated
-phone), a managed database for horizontal scale, a formal retention/export
-policy, and a dependable transactional email provider. Google OAuth
-verification is only needed if Google sign-in is enabled for a fully public
-launch.
+phone), a managed database for horizontal scale, a dependable transactional email
+provider, published privacy/terms pages and an off-instance backup copy. Google
+OAuth verification is only needed if Google sign-in is enabled for a fully
+public launch.
+
+## Account export, deletion and retention
+
+- **Export.** A signed-in person can download one JSON file containing their
+  profile, linked sign-in methods, workspaces, messages, attachments, permission
+  requests, grants, memories, device data and audit history. Session-token
+  hashes, one-time codes and OAuth state are security material, so they are not
+  exported.
+- **Deletion.** The Account tab requires a typed `DELETE` or `SUPPRIMER`. The
+  server then erases the account, its workspaces and every owned row in one
+  transaction, removes pending codes for its email addresses and phone number,
+  and clears the cookie. There is no soft-delete copy in the live database.
+- **Backups.** Production keeps verified SQLite snapshots at startup and daily,
+  with seven copies by default. A snapshot taken before a deletion can still
+  contain that account until it ages out of the retention window. Backups are
+  for disaster recovery only: do not restore one to recover a deleted account,
+  and if a restore is unavoidable, delete the account again promptly.
+- **Attachments.** Document extracts, images and audio are kept only for the
+  analysis window (60 minutes by default) and can be deleted by the person
+  sooner. The original uploaded file is not stored after text extraction.
+- **Audit data.** Deleting the account deletes its audit trail as well; the
+  audit is part of the person's data, not an operator-owned copy.
 
 ## Permission model (target design)
 

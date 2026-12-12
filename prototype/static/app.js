@@ -306,6 +306,7 @@ const UI_TEXT = {
   "tab.audit": { en: "Audit", fr: "Audit" },
   "tab.access": { en: "Access", fr: "Accès" },
   "tab.memory": { en: "Memory", fr: "Mémoire" },
+  "tab.account": { en: "Account", fr: "Compte" },
   "tab.inbox": { en: "Inbox", fr: "Boîte de réception" },
   "tab.sent": { en: "Sent", fr: "Envoyés" },
   "tab.notes": { en: "Notes", fr: "Notes" },
@@ -422,6 +423,30 @@ const UI_TEXT = {
   "trust.grantSession": { en: "15 min", fr: "15 min" },
   "trust.grantOnce": { en: "once", fr: "une fois" },
   "trust.expiresAt": { en: "Expires {time}", fr: "Expire à {time}" },
+  "account.exportBody": {
+    en: "Download a JSON copy of your account, workspaces, messages, memories and audit history. Sign-in tokens and one-time codes are security material and are not included.",
+    fr: "Téléchargez une copie JSON de votre compte, de vos espaces, messages, mémoires et historique d'audit. Les jetons de connexion et les codes à usage unique sont des éléments de sécurité et ne sont pas inclus.",
+  },
+  "account.export": { en: "Download my data", fr: "Télécharger mes données" },
+  "account.deleteKicker": { en: "Danger zone", fr: "Zone sensible" },
+  "account.deleteBody": {
+    en: "Deleting your account permanently removes your workspaces, chats, memories, grants and audit history. This cannot be undone.",
+    fr: "La suppression de votre compte efface définitivement vos espaces, conversations, mémoires, autorisations et historique d'audit. Cette action est irréversible.",
+  },
+  "account.retention": {
+    en: "Deletion is immediate in the live app. Verified disaster-recovery snapshots can keep a copy until they age out of the retention window (seven days with the default settings); they are never used to reopen an account.",
+    fr: "La suppression est immédiate dans l'application active. Les instantanés vérifiés conservés pour la reprise après sinistre peuvent garder une copie jusqu'à leur expiration (sept jours avec les réglages par défaut) ; ils ne servent jamais à rouvrir un compte.",
+  },
+  "account.deleteConfirmLabel": {
+    en: "Type {word} to confirm",
+    fr: "Tapez {word} pour confirmer",
+  },
+  "account.deleteConfirmWord": { en: "DELETE", fr: "SUPPRIMER" },
+  "account.delete": { en: "Delete my account", fr: "Supprimer mon compte" },
+  "account.deleteFailed": {
+    en: "The account could not be deleted. Nothing was removed.",
+    fr: "Le compte n'a pas pu être supprimé. Rien n'a été effacé.",
+  },
   "memory.rule": { en: "rule", fr: "règle" },
   "memory.deleteAria": { en: "Delete memory", fr: "Supprimer la mémoire" },
   "audit.mode": { en: "mode: {mode}", fr: "mode : {mode}" },
@@ -2278,7 +2303,32 @@ async function refreshDevice() {
 function renderTrust() {
   if (state.trustTab === "audit") trustBody.innerHTML = auditHtml();
   else if (state.trustTab === "access") trustBody.innerHTML = accessHtml();
-  else trustBody.innerHTML = memoryHtml();
+  else if (state.trustTab === "memory") trustBody.innerHTML = memoryHtml();
+  else trustBody.innerHTML = accountHtml();
+}
+
+function accountHtml() {
+  const user = state.user || {};
+  const name = user.name || user.email || "";
+  const email = user.email || "";
+  const signedIn = [name, email && email !== name ? `(${email})` : ""]
+    .filter(Boolean)
+    .join(" ");
+  const word = t("account.deleteConfirmWord");
+  return `
+    <div class="trust-footer account-summary">
+      <p><strong>${esc(signedIn)}</strong></p>
+      <p>${t("account.exportBody")}</p>
+      <a class="small-btn" href="/api/account/export">${icon("download")} ${t("account.export")}</a>
+    </div>
+    <div class="trust-footer">
+      <p class="account-danger-title">${t("account.deleteKicker")}</p>
+      <p>${t("account.deleteBody")}</p>
+      <p>${t("account.retention")}</p>
+      <label class="account-delete-label" for="accountDeleteConfirm">${t("account.deleteConfirmLabel", { word: esc(word) })}</label>
+      <input class="account-delete-input" id="accountDeleteConfirm" autocomplete="off" spellcheck="false" placeholder="${esc(word)}">
+      <button class="small-btn danger" type="button" data-delete-account disabled>${icon("trash")} ${t("account.delete")}</button>
+    </div>`;
 }
 
 function auditHtml() {
@@ -2988,7 +3038,40 @@ function bindEvents() {
       } catch (error) {
         toast(error.message);
       }
+      return;
     }
+
+    const deleteButton = event.target.closest("[data-delete-account]");
+    if (deleteButton) {
+      const input = $("#accountDeleteConfirm");
+      const word = t("account.deleteConfirmWord");
+      if (!input || input.value.trim().toUpperCase() !== word.toUpperCase()) return;
+      deleteButton.disabled = true;
+      const userId = state.user?.id;
+      try {
+        await api("/api/account", {
+          method: "DELETE",
+          body: JSON.stringify({ confirm: input.value.trim() }),
+        });
+        // Server data is gone; drop the browser's cached permission primer for
+        // this account too so a later sign-up starts from a clean slate.
+        if (userId) localStorage.removeItem(`solizac.permissions.${userId}`);
+        localStorage.removeItem("solizac.session");
+        window.location.replace("/");
+      } catch (error) {
+        deleteButton.disabled = false;
+        toast(error.message || t("account.deleteFailed"));
+      }
+    }
+  });
+
+  trustBody.addEventListener("input", (event) => {
+    if (event.target.id !== "accountDeleteConfirm") return;
+    const button = trustBody.querySelector("[data-delete-account]");
+    if (!button) return;
+    button.disabled =
+      event.target.value.trim().toUpperCase() !==
+      t("account.deleteConfirmWord").toUpperCase();
   });
 
   document.addEventListener("keydown", (event) => {

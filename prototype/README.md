@@ -109,6 +109,11 @@ ignored when `SOLIZAC_ENV=production`.
   browser-supplied `session_id` is accepted only when it belongs to the
   signed-in account. The model cannot create users, sessions or grants.
 - `POST /auth/logout` revokes the stored session and clears the cookie.
+- **Trust Center → Account** lets a signed-in person download a JSON copy of
+  their account and workspaces, or delete the account. Export excludes
+  session-token and one-time-code hashes. Deletion runs in one transaction,
+  erases chats, attachments, memories, grants and audit history, and revokes
+  every sign-in for the account.
 - Production starts clean: `SOLIZAC_ENV=production` forces debug codes off,
   requires real SMTP delivery, and disables the demo seed, demo scenarios,
   dev login and the API docs. Existing demo data is local only.
@@ -176,6 +181,10 @@ A copy-paste checklist with troubleshooting lives in
    | `SOLIZAC_SMTP_FROM` | sender address, usually the same mailbox |
    | `SOLIZAC_GEMINI_API_KEY` | optional; enables free-form chat |
    | `SOLIZAC_PROVIDER` | `gemini` (or `demo`) |
+   | `SOLIZAC_BACKUP_ENABLED` | `1` |
+   | `SOLIZAC_BACKUP_DIR` | `/var/data/backups` |
+   | `SOLIZAC_BACKUP_KEEP` | `7` |
+   | `SOLIZAC_BACKUP_HOURS` | `24` |
    | `GOOGLE_CLIENT_ID` | optional; only for Google sign-in |
    | `GOOGLE_CLIENT_SECRET` | optional; only for Google sign-in |
 
@@ -346,6 +355,10 @@ The tests use a temporary database per test. They never touch
 | `SOLIZAC_PROVIDER` | `auto` | `demo`, `ollama`, `gemini`, `solizac` or `auto` |
 | `SOLIZAC_BACKEND` | *(alias)* | Older name for `SOLIZAC_PROVIDER` |
 | `SOLIZAC_DB` | `prototype/data/solizac.db` | SQLite file |
+| `SOLIZAC_BACKUP_ENABLED` | `1` in production, `0` locally | Verified SQLite snapshots at startup and on an interval |
+| `SOLIZAC_BACKUP_DIR` | next to the database | Snapshot folder |
+| `SOLIZAC_BACKUP_KEEP` | `7` | Snapshots kept before pruning |
+| `SOLIZAC_BACKUP_HOURS` | `24` | Hours between snapshots |
 | `SOLIZAC_HOST` / `SOLIZAC_PORT` | `127.0.0.1` / `8765` | Bind address |
 | `PORT` | *(unset)* | Render's bind port; overrides the prototype port |
 | `SOLIZAC_OLLAMA_URL` | `http://127.0.0.1:11434` | Local Ollama only |
@@ -443,6 +456,33 @@ cloud provider. The member sees an answer; monitoring sees the degradation.
 It accepts `{"reply": "..."}` or an OpenAI-style `choices[0].message.content`
 response. This is the switch that lets the prototype move off Gemini without
 touching the planner, consent layer or memory.
+
+## Backups and account data
+
+- **Export.** `GET /api/account/export` (Trust Center → Account) returns one
+  JSON file with the profile, linked sign-in methods, workspaces, messages,
+  attachments, permission requests, grants, memories, device data and audit
+  history. Session-token hashes and one-time codes are excluded because they are
+  security material, not personal content.
+- **Delete.** `DELETE /api/account` needs a typed `DELETE` or `SUPPRIMER`
+  confirmation. It erases the account and every owned workspace row in one
+  transaction, removes pending codes for its email addresses and phone number,
+  and clears the cookie. There is no soft-delete copy in the live database;
+  older snapshots can still hold one until they age out of the retention window.
+- **Automatic snapshots.** In production, `SOLIZAC_BACKUP_ENABLED=1` writes a
+  verified SQLite snapshot at startup and every `SOLIZAC_BACKUP_HOURS` (24 by
+  default) into `SOLIZAC_BACKUP_DIR`, keeping `SOLIZAC_BACKUP_KEEP` copies
+  (7 by default). The snapshot uses SQLite's online backup API, so it is
+  consistent while the app is serving.
+- **Manual backup and restore.**
+  `python scripts/backup_db.py --out-dir D:\backups --keep 14` creates a
+  snapshot; `--verify FILE` checks one; `--restore FILE` replaces the database
+  after copying the current file to `<name>.before-restore`. Stop the app before
+  restoring.
+- **Off-instance copy.** The automatic snapshots live on the same Render disk as
+  the database. That protects against a bad write or accidental deletion, not
+  against losing the disk. Copy the latest snapshot to separate storage on a
+  schedule you can verify.
 
 ## Attachments
 
