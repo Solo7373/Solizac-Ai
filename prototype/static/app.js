@@ -337,6 +337,10 @@ const UI_TEXT = {
     en: "Demo engine · set SOLIZAC_PROVIDER=gemini or solizac for free-form chat",
     fr: "Moteur de démo · définissez SOLIZAC_PROVIDER=gemini ou solizac pour le chat libre",
   },
+  "welcome.limited": {
+    en: "The AI engine is unavailable right now, so replies may be limited.",
+    fr: "Le moteur IA est indisponible pour le moment ; les réponses peuvent être limitées.",
+  },
   "welcome.there": { en: "there", fr: "vous" },
   "source.savedCopy": { en: "saved copy", fr: "copie enregistrée" },
   "msg.attachedImage": { en: "Attached image", fr: "Image jointe" },
@@ -1032,13 +1036,16 @@ function welcomeHtml() {
     state.persona?.short_name ||
     state.persona?.name?.split(" ")[0] ||
     t("welcome.there");
-  const engineNote = state.backend?.name === "ollama"
+  const backendName = state.backend?.name;
+  const engineNote = backendName === "ollama"
     ? `<span class="welcome-note">${icon("check")} ${t("welcome.ollama")}</span>`
-    : state.backend?.name === "gemini"
+    : backendName === "gemini"
       ? `<span class="welcome-note">${icon("check")} ${t("welcome.gemini")}</span>`
-      : state.backend?.name === "solizac"
+      : backendName === "solizac"
         ? `<span class="welcome-note">${icon("check")} ${t("welcome.solizac")}</span>`
-        : `<span class="welcome-note">${icon("spark")} ${t("welcome.demo")}</span>`;
+        : state.auth?.demo_mode
+          ? `<span class="welcome-note">${icon("spark")} ${t("welcome.demo")}</span>`
+          : `<span class="welcome-note">${icon("spark")} ${t("welcome.limited")}</span>`;
   const intro = state.auth?.demo_mode ? t("welcome.introDemo") : t("welcome.intro");
   return `
     <div class="welcome">
