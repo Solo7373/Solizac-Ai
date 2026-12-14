@@ -92,6 +92,40 @@ def _require_user(request: Request) -> dict[str, Any]:
     return user
 
 
+async def _read_limited_body(request: Request, limit: int) -> bytes:
+    """Read an upload incrementally and reject before buffering too much.
+
+    ``await request.body()`` buffers whatever the client sends, so a forged
+    Content-Length or a chunked upload could exhaust memory before the
+    attachment validator ever sees the bytes. The declared length is checked
+    first as a fast path; the streamed byte count is authoritative.
+    """
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            if int(content_length) > limit:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"That file is too large. The limit is {limit // (1024 * 1024)} MB.",
+                )
+        except ValueError:
+            # A malformed header is not trusted; the stream count still guards
+            # the process from unbounded buffering.
+            pass
+
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > limit:
+            raise HTTPException(
+                status_code=413,
+                detail=f"That file is too large. The limit is {limit // (1024 * 1024)} MB.",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 def _session_id(
     user: dict[str, Any],
     session_id: str | None = None,
@@ -516,7 +550,7 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         language: str = Query(default="en"),
         user: dict[str, Any] = Depends(_require_user),
     ):
-        data = await request.body()
+        data = await _read_limited_body(request, config.ATTACHMENT_MAX_BYTES)
         owned = _session_id(user, session_id, language)
         try:
             return await orchestrator.save_attachment(

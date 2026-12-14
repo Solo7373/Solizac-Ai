@@ -1937,6 +1937,24 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(fresh["device"]["unread_count"], 3)
             self.assertTrue(fresh["messages"] == [])
 
+    def test_attachment_upload_rejects_oversized_body_before_processing(self) -> None:
+        with mock.patch.object(config, "ATTACHMENT_MAX_BYTES", 16):
+            with TestClient(create_app(self.db_path)) as client:
+                self._sign_in(client)
+                boot = client.get("/api/bootstrap").json()
+                session_id = boot["session"]["id"]
+                response = client.post(
+                    f"/api/attachments?session_id={session_id}&filename=notes.txt&language=en",
+                    content=b"x" * 17,
+                    headers={"Content-Type": "text/plain"},
+                )
+                self.assertEqual(response.status_code, 413)
+                self.assertIn("too large", response.json()["detail"].lower())
+                rows = db.fetchall(
+                    "SELECT id FROM attachments WHERE session_id = ?", (session_id,)
+                )
+                self.assertEqual(rows, [])
+
     def test_attachments_upload_analyse_and_delete(self) -> None:
         with TestClient(create_app(self.db_path)) as client:
             self._sign_in(client)
