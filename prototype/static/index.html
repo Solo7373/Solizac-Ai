@@ -3,14 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta id="themeColor" name="theme-color" content="#edefe8" />
+  <meta id="themeColor" name="theme-color" content="#0D0E12" />
   <meta name="description" content="Solizac AI — a local-first assistant that runs in your web browser." />
   <title>Solizac AI — your day, sorted</title>
   <script>
     (() => {
+      // Obsidian & Ivory is the product's default visual identity. A saved
+      // choice still wins, and the in-app toggle can switch to warm ivory.
       const saved = localStorage.getItem("solizac.theme");
-      const theme = saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-      document.documentElement.dataset.theme = theme;
+      document.documentElement.dataset.theme = saved === "light" ? "light" : "dark";
     })();
   </script>
   <link rel="stylesheet" href="/static/styles.css" />
@@ -51,7 +52,8 @@
   <section class="auth-gate" id="authGate" aria-label="Sign in to Solizac">
     <div class="auth-card">
       <div class="auth-brand" aria-label="Solizac AI">
-        <span class="wordmark">solizac</span><span class="brand-ai">ai</span>
+        <span class="auth-mark" aria-hidden="true">S</span>
+        <span class="auth-brand-name"><span class="wordmark">solizac</span><span class="brand-ai">ai</span></span>
       </div>
       <div class="auth-scene">
         <div class="auth-avatar" aria-hidden="true">S</div>
@@ -176,7 +178,8 @@
           <span class="workspace-btn-label" data-i18n="nav.workspace">Workspace</span>
         </button>
         <div class="brand" aria-label="Solizac AI">
-          <span class="wordmark">solizac</span><span class="brand-ai">ai</span>
+          <span class="brand-mark" aria-hidden="true">S</span>
+          <span class="brand-name"><span class="wordmark">solizac</span><span class="brand-ai">ai</span></span>
         </div>
       </div>
 
@@ -190,7 +193,7 @@
       </div>
 
       <div class="topbar-right">
-        <button class="icon-btn" id="themeBtn" aria-label="Switch to dark mode" title="Dark mode" data-i18n-aria-label="nav.darkMode" data-i18n-title="nav.darkShort">
+        <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="Switch to light mode" title="Light mode">
           <svg class="icon theme-icon-light"><use href="#i-moon"></use></svg>
           <svg class="icon theme-icon-dark"><use href="#i-sun"></use></svg>
         </button>

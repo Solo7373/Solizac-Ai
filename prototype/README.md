@@ -523,9 +523,19 @@ execute action, or a device action.
 
 ## Theme
 
-The interface follows the operating system's light/dark preference on first
-load, and the sun/moon button in the top bar overrides it. The palette is muted
-sage and warm stone; no bright orange or neon accents.
+The default is **Obsidian & Ivory**: a near-black obsidian canvas with elevated
+charcoal surfaces and restrained champagne-gold actions. The sun/moon button in
+the top bar switches to the warm ivory light palette. A first visit starts in
+Obsidian dark; once someone chooses a theme, that choice is saved and wins on
+the next visit.
+
+The design is intentionally curated rather than a full appearance editor.
+Per-account wallpapers, arbitrary accent colours, gradients, patterns, surface
+opacity and background blur are not part of the product UI. They make contrast
+and readability account-dependent, add megabytes of base64 image data to the
+database and every backup, and weaken a recognisable product identity. The
+tokens live in `prototype/static/styles.css`; both themes use the local system
+font stack, so the strict `default-src 'self'` policy needs no font exception.
 
 ## Current limits
 

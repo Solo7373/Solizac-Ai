@@ -126,13 +126,20 @@ function applyTheme(theme) {
   const dark = theme === "dark";
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   localStorage.setItem("solizac.theme", dark ? "dark" : "light");
-  if (themeBtn) {
-    themeBtn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
-    themeBtn.title = dark ? "Light mode" : "Dark mode";
-  }
   if (themeColor) {
-    themeColor.content = dark ? "#151a16" : "#edefe8";
+    themeColor.content = dark ? "#0D0E12" : "#FAF8F5";
   }
+  updateThemeControl();
+}
+
+function updateThemeControl() {
+  if (!themeBtn) return;
+  // This button's label is state, not static copy: it must always announce the
+  // theme the user will get next, in the language currently on screen.
+  const dark = document.documentElement.dataset.theme === "dark";
+  themeBtn.setAttribute("aria-label", dark ? t("nav.lightMode") : t("nav.darkMode"));
+  themeBtn.title = dark ? t("nav.lightShort") : t("nav.darkShort");
+  themeBtn.setAttribute("aria-pressed", dark ? "true" : "false");
 }
 
 if (themeBtn) {
@@ -140,7 +147,6 @@ if (themeBtn) {
     applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
   });
 }
-applyTheme(document.documentElement.dataset.theme || "light");
 const LANG_PLACEHOLDERS = {
   en: "Ask Solizac anything…",
   sw: "Uliza Solizac chochote…",
@@ -1045,7 +1051,7 @@ function welcomeHtml() {
 }
 
 function avatarHtml() {
-  return `<div class="avatar" aria-hidden="true">s</div>`;
+  return `<div class="avatar" aria-hidden="true">S</div>`;
 }
 
 function draftsHtml(drafts, messageId) {
@@ -1261,6 +1267,23 @@ function renderScenarios() {
     </button>`).join("");
 }
 
+async function refreshScenarioLabels() {
+  // Scenario labels come from the server so they match the planner's language.
+  // Only the chips are replaced; messages and an attachment in progress stay.
+  const language = state.language;
+  try {
+    const data = await api(`/api/bootstrap?${qs({
+      session_id: state.sessionId,
+      language,
+    })}`);
+    if (language !== state.language) return;
+    state.scenarios = data.scenarios || [];
+    renderScenarios();
+  } catch (_) {
+    // Offline or signed out: keep the chips already on screen.
+  }
+}
+
 function updateEngine() {
   const backend = state.backend || {};
   const live = ["ollama", "gemini", "solizac"].includes(backend.name);
@@ -1274,7 +1297,7 @@ function updateEngine() {
     : (backend.detail || t("engine.status"));
 }
 
-function updateLanguageUi() {
+function updateLanguageUi({ refreshScenarios = false } = {}) {
   langLabel.textContent = LANG_LABELS[state.language] || "EN";
   input.placeholder = LANG_PLACEHOLDERS[state.language] || LANG_PLACEHOLDERS.en;
   $$("button[data-lang]").forEach((button) => {
@@ -1289,7 +1312,17 @@ function updateLanguageUi() {
   // Static copy, the sign-in scene and the resend countdown all need the new
   // language immediately; they are not re-rendered by the chat loop.
   applyStaticText();
+  updateThemeControl();
   updateEngine();
+  // The chat, scenario strip and open sheets contain rendered copy, not
+  // data-i18n nodes, so a language switch has to paint them again.
+  if (state.user) {
+    renderScenarios();
+    renderChat();
+    if (trustSheet?.classList.contains("open")) renderTrust();
+    if (deviceSheet?.classList.contains("open")) renderDevice();
+    if (refreshScenarios) refreshScenarioLabels();
+  }
   if (state.authView) authScene(state.authView.view, state.authView.data);
   if (codeResendBtn && state.resendLeft > 0) {
     codeResendBtn.textContent = t("auth.resendIn", { left: state.resendLeft });
@@ -1872,6 +1905,9 @@ function applyBootstrap(data) {
 async function init() {
   bindEvents();
   applyStaticText();
+  // The head script selects the theme before paint; this syncs the control's
+  // translated label and the mobile browser theme colour with that choice.
+  applyTheme(document.documentElement.dataset.theme || "dark");
   authScene("checking");
   chat.innerHTML = `<div class="empty">Waking up…</div>`;
 
@@ -2963,7 +2999,7 @@ function bindEvents() {
     if (!button) return;
     state.language = button.dataset.lang;
     localStorage.setItem("solizac.lang", state.language);
-    updateLanguageUi();
+    updateLanguageUi({ refreshScenarios: true });
     langMenu.hidden = true;
     langBtn.setAttribute("aria-expanded", "false");
     const name = button.querySelector("span")?.textContent || "English";

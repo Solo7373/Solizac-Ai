@@ -14,8 +14,9 @@ still missing, and what is blocked on accounts, credentials or decisions.
   voice-note / voice-call path.
 - Four languages (`en`, `sw`, `lg`, `fr`). French is full-stack: UI copy,
   intent matching, replies, permission text, dates, TTS, tests and docs.
-- Desktop-first dashboard with a responsive off-canvas sidebar, dark/light
-  theme and a static desktop layout.
+- Desktop-first dashboard with a responsive off-canvas sidebar, the
+  Obsidian & Ivory theme (dark by default, warm ivory light mode) and a static
+  desktop layout.
 - Gemini reliability layer: key pool with cooldowns, `Retry-After` and daily
   quota handling, invalid-key parking, jittered retries, header auth, a
   45-second request budget, a concurrency cap, truthful audit engine labels,
@@ -75,6 +76,10 @@ still missing, and what is blocked on accounts, credentials or decisions.
 - Add a workspace switcher for accounts with more than one workspace.
 - Expand Swahili and Luganda beyond the curated command set with evaluated
   data, not machine translation alone.
+- Revisit per-account appearance only as a small, accessibility-tested token
+  set. Wallpapers, arbitrary accents, gradients, opacity and blur are
+  deliberately excluded: they make contrast user-dependent and inflate the
+  database and every backup with base64 image data.
 
 ## Blocked on you
 
