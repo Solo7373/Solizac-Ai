@@ -27,6 +27,11 @@ still missing, and what is blocked on accounts, credentials or decisions.
   workspace export and one-transaction erase of account-owned rows.
 - Verified SQLite backups at startup and daily in production, with retention,
   manual verify/restore commands and an off-instance copy recommendation.
+- Fresh-account browser acceptance pass on 14 December 2026: six-digit code
+  onboarding (debug delivery), clean workspace with no seeded rows, theme
+  persistence, full French flow, attachment upload and 10 MB rejection, 390px
+  drawer, account export without security hashes, and returning sign-in
+  without the name step.
 
 ## Not built yet
 
