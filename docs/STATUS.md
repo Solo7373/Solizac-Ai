@@ -1,6 +1,6 @@
 # Status and remaining work
 
-Updated 10 December 2026. This is the launch view: what is shipped, what is
+Updated 14 December 2026. This is the launch view: what is shipped, what is
 still missing, and what is blocked on accounts, credentials or decisions.
 
 ## Shipped
@@ -11,7 +11,8 @@ still missing, and what is blocked on accounts, credentials or decisions.
 - Consent layer, per-scope grants, revocation and audit export. Device actions
   are simulated behind the same consent checks.
 - Memory, document/image/audio attachments, browser text-to-speech, and a
-  voice-note / voice-call path.
+  voice-note / voice-call path. Uploads are streamed and size-limited, so an
+  oversized or mislabelled body is rejected before it is buffered.
 - Four languages (`en`, `sw`, `lg`, `fr`). French is full-stack: UI copy,
   intent matching, replies, permission text, dates, TTS, tests and docs.
 - Desktop-first dashboard with a responsive off-canvas sidebar, the
