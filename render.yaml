@@ -77,6 +77,14 @@ services:
         sync: false
       - key: SOLIZAC_SMTP_FROM      # sender address, usually the same mailbox
         sync: false
+      # Public privacy/support contact shown on /privacy and /terms. Optional:
+      # it defaults to SOLIZAC_SMTP_FROM. Use a monitored mailbox.
+      - key: SOLIZAC_CONTACT_EMAIL
+        sync: false
+      # Optional operator-only diagnostics for /api/operator/teacher. Leave
+      # unset to keep the route at 404. Never put this token in browser code.
+      - key: SOLIZAC_OPERATOR_TOKEN
+        sync: false
       # Optional. Leave unset on the onrender.com URL; Render supplies
       # RENDER_EXTERNAL_URL automatically. Set it to https://your-domain.com
       # only after a custom domain is attached.

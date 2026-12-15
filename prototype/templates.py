@@ -911,14 +911,14 @@ def chat_reply(text: str, language: str, backend_name: str) -> str:
                 "reminders, notes, calls and WhatsApp."
             ),
             "gemini": (
-                "The Gemini teacher model isn't answering right now. I can still "
+                "The Solizac Teacher isn't answering right now. I can still "
                 "look up public facts, do arithmetic, or handle a demo task - "
                 "messages, reminders, notes, calls and WhatsApp."
             ),
             "solizac": (
-                "The Solizac API isn't answering right now. I can still look up "
-                "public facts, do arithmetic, or handle a demo task - messages, "
-                "reminders, notes, calls and WhatsApp."
+                "The Solizac Teacher isn't answering right now. I can still "
+                "look up public facts, do arithmetic, or handle a demo task - "
+                "messages, reminders, notes, calls and WhatsApp."
             ),
         }[backend_name]
         return reply(

@@ -42,6 +42,19 @@ def _lang_name(code: str) -> str:
     return config.language_name(code)
 
 
+def _engine_label(backend: Any) -> str:
+    """Public engine name recorded in audit metadata.
+
+    Prefer the white-labelled label, fall back to the adapter name for test
+    doubles, and never guess a vendor when neither is present.
+    """
+    return str(
+        getattr(backend, "label", "")
+        or getattr(backend, "name", "")
+        or "cloud"
+    )
+
+
 def _extract_json(text: str) -> dict | None:
     cleaned = text.strip()
     cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.I)
@@ -397,7 +410,7 @@ async def compose_attachment(
             max_tokens=560,
             temperature=0.35,
         )
-        return ComposeResult(answer, engine=backend.name)
+        return ComposeResult(answer, engine=_engine_label(backend))
     except Exception as exc:  # fallback stays honest and local
         logging.getLogger("solizac.compose").warning("attachment fallback: %s", exc)
         return ComposeResult(_local_attachment_digest(attachment, text, language))
@@ -416,7 +429,7 @@ def _local_attachment_digest(
         f"Document: {name}",
         f"Words: {len(preview.split())}",
         f"Opening lines: {head}",
-        "Pick Gemini or Solizac for a proper reading of it.",
+        "Pick Solizac Teacher for a proper reading of it.",
     ]
     return "\n".join(lines)
 
@@ -476,7 +489,7 @@ async def compose_image(
         image_mime=edited_mime,
         # If the model produced neither text nor an image, this is the local
         # digest and must not be audited as a cloud analysis.
-        engine=backend.name if (model_text or edited_b64) else "local",
+        engine=_engine_label(backend) if (model_text or edited_b64) else "local",
     )
 
 
@@ -485,9 +498,9 @@ def _local_image_digest(
 ) -> str:
     name = attachment.get("name") or "image"
     return (
-        f"Local engine: I can read images with Gemini or the Solizac API, but "
-        f"right now the local demo cannot see this image. Attach or send {name} "
-        f"for an analysis or edit. (Minimum output: 1080p.)"
+        f"Local engine: I can read images with Solizac Teacher, but right now "
+        f"the local demo cannot see this image. Attach or send {name} for an "
+        f"analysis or edit. (Minimum output: 1080p.)"
     )
 
 
@@ -613,7 +626,7 @@ async def compose_audio(
         )
 
     text = str(result.get("text") or "").strip()
-    return ComposeResult(text, engine=backend.name)
+    return ComposeResult(text, engine=_engine_label(backend))
 
 
 async def _llm_messages_summary(

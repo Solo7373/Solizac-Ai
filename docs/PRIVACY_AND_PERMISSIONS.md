@@ -72,10 +72,11 @@ rules to a demo web workspace:
   SACCO record is read.
 - Attachments are analysis-only. User-selected documents are text-extracted in
   memory, the original bytes are discarded, and only the extracted text is kept
-  for a short retention window with a delete path. With a hosted backend (Gemini
-  or the Solizac API) the chat flow requires an explicit `cloud_consent` before the
-  extracted text is sent for analysis; the UI shows the consent checkbox only for
-  cloud backends and the server enforces the same gate.
+  for a short retention window with a delete path. With a hosted backend the
+  chat flow requires an explicit `cloud_consent` before the extracted text is
+  sent for analysis; the UI shows the consent checkbox only for cloud backends
+  and the server enforces the same gate. The consent card names the service
+  **Solizac Teacher**, not the upstream vendor.
 - Images are analysed and lightly edited through a multimodal hosted teacher.
   They pass the same explicit cloud consent before any analysis or edit; the
   server upsamples to the 1080p floor before the teacher runs and re-checks the
@@ -95,9 +96,35 @@ rules to a demo web workspace:
 
 Production hardening still needs a real device bridge (to replace the simulated
 phone), a managed database for horizontal scale, a dependable transactional email
-provider, published privacy/terms pages and an off-instance backup copy. Google
-OAuth verification is only needed if Google sign-in is enabled for a fully
-public launch.
+provider and an off-instance backup copy. Google OAuth verification is only
+needed if Google sign-in is enabled for a fully public launch.
+
+## Subprocessors and disclosure
+
+The hosted service has published bilingual `/privacy` and `/terms` pages. They
+name the parties that process data on the operator's behalf:
+
+| Party | Role | Data |
+| --- | --- | --- |
+| Render Services, Inc. | Hosting, HTTPS, persistent disk, backups | Account and workspace data stored by the app |
+| Google LLC (Gemini API) | Hosted AI teacher | Chat text, recent context, saved memories in the prompt, and explicitly consented attachment text or media |
+| Gmail SMTP, or the operator's SMTP provider | Sign-in codes | Email address and one-time code |
+| Google Sign-In (optional) | Optional authentication | Google account identifier, email and name returned by Google |
+| Wikipedia | Public-fact lookup only | The short public question, never account data |
+| Payment processor (future) | Paid plans | Billing data, once paid plans exist |
+
+The public interface uses the **Solizac Teacher** brand and hides model ids, key
+pools and vendor errors. That is a product boundary, not a substitute for
+disclosure: the Privacy Policy names Google as the upstream model provider because
+transparency and data-protection law require it. Operator diagnostics are
+available only at `/api/operator/teacher` with `X-Solizac-Operator` matching
+`SOLIZAC_OPERATOR_TOKEN`; the route returns 404 otherwise.
+
+Before paid business use, add a data-processing addendum that matches the payment
+processor and any enterprise terms, and have the policy reviewed for the
+jurisdictions being served. The launch gaps are tracked in
+[`STATUS.md`](STATUS.md) and the commercial plan in
+[`COMMERCIAL.md`](COMMERCIAL.md).
 
 ## Account export, deletion and retention
 

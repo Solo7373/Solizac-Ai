@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Solizac AI privacy policy: what data the hosted assistant handles, why, and which service providers are involved." />
+  <meta name="robots" content="index,follow" />
+  <title>Privacy Policy · Solizac AI</title>
+  <script>
+    (() => {
+      const saved = localStorage.getItem("solizac.theme");
+      document.documentElement.dataset.theme = saved === "light" ? "light" : "dark";
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="legal-page">
+  <div class="legal-shell">
+    <header class="legal-nav">
+      <a class="legal-brand" href="/">Solizac AI <span>Privacy</span></a>
+      <div class="legal-lang" role="group" aria-label="Language">
+        <button type="button" data-legal-lang="en" class="active">EN</button>
+        <button type="button" data-legal-lang="fr">FR</button>
+      </div>
+    </header>
+
+    <main class="legal-card">
+      <div data-lang-block="en" class="active">
+        <h1>Privacy Policy</h1>
+        <p class="legal-meta">Last updated: 15 December 2026 · Version 1.0</p>
+
+        <p>Solizac AI is a hosted assistant created and operated by Solomon Sserugo, an individual developer based in Uganda. This policy explains what happens to your information when you use the hosted Solizac web app. It is written to match how the service actually works, including its use of a third-party AI model.</p>
+
+        <h2>1. Who is responsible</h2>
+        <p>Solomon Sserugo is the operator of Solizac AI and is responsible for the personal data described here. The contact for privacy questions is {{CONTACT_EN}}.</p>
+
+        <h2>2. What we collect</h2>
+        <ul>
+          <li><strong>Account data.</strong> Your email address, the display name you choose, the time your address was verified, and — if you use Google sign-in — the Google account identifier, email address and name returned by Google. We never receive your Google password.</li>
+          <li><strong>Workspace data.</strong> Your chats, saved memories, learned rules, workspace records, attachment metadata and the audit history of permissions and actions. This is stored in your own account on the hosted service.</li>
+          <li><strong>Technical data.</strong> IP address, browser user agent, timestamps and session metadata used for sign-in security, rate limiting and abuse prevention. The service uses a necessary HTTP-only session cookie; it does not use advertising cookies or third-party analytics trackers.</li>
+          <li><strong>Attachments.</strong> Documents are processed in memory and converted to text; the original document bytes are not stored. The extracted text is kept for a short analysis window. Images and audio clips are kept as a temporary copy for the same window so the teacher can analyse them. The default window is 60 minutes, after which the content is blanked.</li>
+          <li><strong>Payments.</strong> We do not collect card details today. If paid plans are introduced, a payment processor will collect billing details and we will update this policy before charging anyone.</li>
+        </ul>
+        <p>Please do not upload another person's private information without their permission. The app is intended for your own workspace and for material you are authorised to use.</p>
+
+        <h2>3. How we use it</h2>
+        <ul>
+          <li>To verify your email address and create and secure your account.</li>
+          <li>To provide the assistant: answer your messages, remember what you ask it to remember, read an attachment when you request it, and show your workspace.</li>
+          <li>To ask for permission before a workspace action or a cloud attachment analysis, and to keep a local audit trail of those decisions.</li>
+          <li>To detect abuse, enforce rate limits, recover from failures and keep the service available.</li>
+        </ul>
+        <p>We do not sell your information, use it for advertising, or use your private content to train our own models.</p>
+
+        <h2>4. When information leaves the app</h2>
+        <p><strong>Solizac Teacher is the product name for the managed AI teacher in the app.</strong> The upstream model is currently provided by Google LLC through the Gemini API. We name Google here because transparency and data-protection law require it; the in-app interface presents the feature as Solizac Teacher rather than advertising the vendor.</p>
+        <ul>
+          <li><strong>Google Gemini API.</strong> When the hosted teacher is active, your chat message, the recent conversation needed for context, and any saved memories included in the prompt are sent to Google to generate a reply. When you explicitly consent to analyse an attachment, the extracted document text or the temporary image/audio copy is also sent. Google's handling, retention and model-improvement practices depend on the API tier and terms in force. For confidential business material, use a paid API tier with appropriate data-processing terms.</li>
+          <li><strong>Render Services, Inc.</strong> Render hosts the application, terminates HTTPS and stores the SQLite database on a persistent disk, including backups. Render therefore processes account and workspace data on our behalf.</li>
+          <li><strong>Email delivery.</strong> A configured SMTP provider — Gmail by default — receives your email address and the one-time sign-in code. Google may also process delivery metadata if Gmail is used.</li>
+          <li><strong>Wikipedia.</strong> If public-fact lookup is enabled and you ask a public question, only that short public question is sent to Wikipedia's API. Your account data, messages and contacts are not included.</li>
+          <li><strong>Payment processor (future).</strong> If paid plans launch, a payment provider will process billing data. We will name it here before charging.</li>
+        </ul>
+        <p>The current subprocessors are therefore Render (hosting), Google (Gemini API, optional Gmail SMTP and optional Google sign-in) and, for email delivery only, any SMTP provider the operator configures instead of Gmail. Wikipedia is a public-data source, not a processor of your account data.</p>
+
+        <h2>5. Consent</h2>
+        <p>Text chat with the hosted teacher is part of the service. If you do not want a message sent to the AI subprocessor, do not send that message. Attachment analysis through the cloud teacher requires a separate consent tick each time; you can decline and still use the local extract where the app supports it. Withdrawing consent stops future cloud analysis but does not undo processing that already happened.</p>
+
+        <h2>6. Retention</h2>
+        <ul>
+          <li>Account, chats, memories, rules and audit history: kept until you delete the content or delete your account, unless a legal obligation requires longer retention.</li>
+          <li>One-time sign-in codes: about 10 minutes and single-use; stored as hashes, not plain codes.</li>
+          <li>Sign-in sessions: up to 30 days, or until you sign out.</li>
+          <li>Attachments: the analysis window, 60 minutes by default; the original document bytes are not stored.</li>
+          <li>Backups: up to seven daily snapshots on the hosted disk. Deleted content can remain in a backup until that snapshot rotates out; backups are for recovery, not for routine access.</li>
+          <li>Security and server logs: retained by the hosting platform for the period needed for security and operations.</li>
+        </ul>
+
+        <h2>7. Security</h2>
+        <p>The hosted service uses HTTPS, HTTP-only SameSite cookies, hashed session tokens and hashed one-time codes, per-account access checks, upload limits and rate limiting. No internet service can promise perfect security. Avoid uploading highly sensitive material such as health records, financial account numbers or government identifiers unless you have a clear need and the right to share it.</p>
+
+        <h2>8. Your choices and rights</h2>
+        <ul>
+          <li><strong>Access and export.</strong> The Trust Center can download a JSON copy of your account, workspaces, messages, memories and audit history. Security tokens and one-time codes are excluded.</li>
+          <li><strong>Deletion.</strong> The Trust Center can permanently delete your account and its workspaces, messages, memories, grants and audit history.</li>
+          <li><strong>Correction and questions.</strong> Contact {{CONTACT_EN}} to ask for a correction or to raise a privacy question.</li>
+          <li><strong>Withdraw consent.</strong> Do not tick the cloud-analysis consent box for future attachments. You can also stop using the service.</li>
+          <li><strong>Complaint.</strong> You may complain to Uganda's Personal Data Protection Office, or to a data-protection authority where you live.</li>
+        </ul>
+
+        <h2>9. International transfers</h2>
+        <p>Render and Google may process data outside Uganda, including in the United States and the European Union. Where required, transfers rely on the providers' contractual safeguards and data-processing terms. The service is operated from Uganda and is primarily intended for users who understand that hosted AI processing may cross borders.</p>
+
+        <h2>10. Children</h2>
+        <p>Solizac is not directed to children under 16. Do not create an account for a child under 16 or upload a child's personal information. If we learn that such an account exists, we will remove it.</p>
+
+        <h2>11. Changes</h2>
+        <p>We may update this policy as the service changes. The date at the top will change, and material changes will be announced in the app before they take effect. If you continue using the service after an update, the updated policy applies.</p>
+
+        <h2>12. Contact</h2>
+        <p>Privacy questions and requests: {{CONTACT_EN}}. Solizac AI is built and operated by Solomon Sserugo · Uganda.</p>
+
+        <hr />
+        <p class="legal-meta">Solizac AI · Privacy Policy · 15 December 2026</p>
+      </div>
+
+      <div data-lang-block="fr">
+        <h1>Politique de confidentialité</h1>
+        <p class="legal-meta">Dernière mise à jour : 15 décembre 2026 · Version 1.0</p>
+
+        <p>Solizac AI est un assistant hébergé créé et exploité par Solomon Sserugo, développeur indépendant en Ouganda. Cette politique explique ce qu'il advient de vos informations lorsque vous utilisez l'application web Solizac hébergée. Elle décrit le fonctionnement réel du service, y compris le recours à un modèle d'IA tiers.</p>
+
+        <h2>1. Responsable du traitement</h2>
+        <p>Solomon Sserugo est l'exploitant de Solizac AI et le responsable des données personnelles décrites ici. Le contact pour les questions de confidentialité est {{CONTACT_FR}}.</p>
+
+        <h2>2. Données que nous traitons</h2>
+        <ul>
+          <li><strong>Données de compte.</strong> Votre adresse e-mail, le nom d'affichage choisi, la date de vérification de votre adresse et, si vous utilisez la connexion Google, l'identifiant de compte Google, l'adresse e-mail et le nom renvoyés par Google. Nous ne recevons jamais votre mot de passe Google.</li>
+          <li><strong>Données de l'espace de travail.</strong> Vos conversations, mémoires enregistrées, règles apprises, données de l'espace, métadonnées des pièces jointes et historique d'audit des permissions et actions. Ces données sont stockées dans votre propre compte sur le service hébergé.</li>
+          <li><strong>Données techniques.</strong> Adresse IP, agent utilisateur, horodatages et métadonnées de session utilisés pour la sécurité de la connexion, la limitation de débit et la prévention des abus. Le service utilise un cookie de session HTTP-only nécessaire ; il n'utilise ni cookie publicitaire ni traceur analytique tiers.</li>
+          <li><strong>Pièces jointes.</strong> Les documents sont traités en mémoire puis convertis en texte ; les octets du document original ne sont pas conservés. Le texte extrait est gardé pendant une courte fenêtre d'analyse. Les images et les fichiers audio sont conservés sous forme de copie temporaire pendant la même fenêtre afin que le professeur puisse les analyser. La fenêtre par défaut est de 60 minutes, après quoi le contenu est effacé.</li>
+          <li><strong>Paiements.</strong> Nous ne collectons pas de données de carte aujourd'hui. Si des offres payantes sont introduites, un prestataire de paiement collectera les données de facturation et nous mettrons à jour cette politique avant tout paiement.</li>
+        </ul>
+        <p>Ne téléversez pas les informations privées d'une autre personne sans son autorisation. L'application est destinée à votre propre espace et à des contenus que vous êtes autorisé à utiliser.</p>
+
+        <h2>3. Utilisation des données</h2>
+        <ul>
+          <li>Vérifier votre adresse e-mail, créer votre compte et le sécuriser.</li>
+          <li>Fournir l'assistant : répondre à vos messages, retenir ce que vous lui demandez de retenir, lire une pièce jointe sur demande et afficher votre espace.</li>
+          <li>Demander une autorisation avant une action dans l'espace ou une analyse cloud d'une pièce jointe, et conserver une piste d'audit locale de ces décisions.</li>
+          <li>Détecter les abus, appliquer les limites de débit, corriger les pannes et maintenir le service disponible.</li>
+        </ul>
+        <p>Nous ne vendons pas vos informations, ne les utilisons pas pour la publicité et n'utilisons pas votre contenu privé pour entraîner nos propres modèles.</p>
+
+        <h2>4. Quand les informations quittent l'application</h2>
+        <p><strong>Solizac Teacher est le nom commercial du professeur IA géré de l'application.</strong> Le modèle sous-jacent est actuellement fourni par Google LLC via l'API Gemini. Nous nommons Google ici parce que la transparence et le droit de la protection des données l'exigent ; l'interface de l'application présente la fonction comme Solizac Teacher plutôt que de mettre le fournisseur en avant.</p>
+        <ul>
+          <li><strong>API Google Gemini.</strong> Lorsque le professeur hébergé est actif, votre message, la conversation récente nécessaire au contexte et les mémoires incluses dans l'invite sont envoyés à Google pour générer une réponse. Lorsque vous consentez explicitement à analyser une pièce jointe, le texte extrait ou la copie temporaire de l'image/audio est également envoyé. Le traitement, la conservation et les pratiques d'amélioration de Google dépendent de l'offre API et des conditions en vigueur. Pour des documents d'affaires confidentiels, utilisez une offre payante avec des conditions de traitement des données appropriées.</li>
+          <li><strong>Render Services, Inc.</strong> Render héberge l'application, termine le HTTPS et stocke la base SQLite sur un disque persistant, y compris les sauvegardes. Render traite donc les données de compte et d'espace de travail pour notre compte.</li>
+          <li><strong>Envoi des e-mails.</strong> Un fournisseur SMTP configuré — Gmail par défaut — reçoit votre adresse e-mail et le code de connexion à usage unique. Google peut aussi traiter des métadonnées d'acheminement si Gmail est utilisé.</li>
+          <li><strong>Wikipédia.</strong> Si la recherche de faits publics est activée et que vous posez une question publique, seule cette courte question publique est envoyée à l'API de Wikipédia. Vos données de compte, messages et contacts ne sont pas inclus.</li>
+          <li><strong>Prestataire de paiement (futur).</strong> Si des offres payantes sont lancées, un prestataire traitera les données de facturation. Nous le nommerons ici avant tout paiement.</li>
+        </ul>
+        <p>Les sous-traitants actuels sont donc Render (hébergement), Google (API Gemini, SMTP Gmail facultatif et connexion Google facultative) et, pour l'envoi des e-mails uniquement, tout fournisseur SMTP configuré par l'exploitant à la place de Gmail. Wikipédia est une source de données publiques, et non un sous-traitant de vos données de compte.</p>
+
+        <h2>5. Consentement</h2>
+        <p>La conversation texte avec le professeur hébergé fait partie du service. Si vous ne souhaitez pas qu'un message soit envoyé au sous-traitant d'IA, ne l'envoyez pas. L'analyse d'une pièce jointe par le professeur cloud exige une case de consentement distincte à chaque fois ; vous pouvez refuser et conserver l'extrait local lorsque l'application le permet. Le retrait du consentement arrête les futures analyses cloud mais n'annule pas le traitement déjà effectué.</p>
+
+        <h2>6. Conservation</h2>
+        <ul>
+          <li>Compte, conversations, mémoires, règles et historique d'audit : conservés jusqu'à ce que vous supprimiez le contenu ou votre compte, sauf obligation légale de conservation plus longue.</li>
+          <li>Codes de connexion à usage unique : environ 10 minutes et usage unique ; stockés sous forme de hachages, jamais en clair.</li>
+          <li>Sessions de connexion : jusqu'à 30 jours, ou jusqu'à la déconnexion.</li>
+          <li>Pièces jointes : la fenêtre d'analyse, 60 minutes par défaut ; les octets du document original ne sont pas conservés.</li>
+          <li>Sauvegardes : jusqu'à sept instantanés quotidiens sur le disque hébergé. Un contenu supprimé peut rester dans une sauvegarde jusqu'à sa rotation ; les sauvegardes servent à la reprise, pas à l'accès courant.</li>
+          <li>Journaux de sécurité et du serveur : conservés par la plateforme d'hébergement pendant la durée nécessaire à la sécurité et à l'exploitation.</li>
+        </ul>
+
+        <h2>7. Sécurité</h2>
+        <p>Le service hébergé utilise HTTPS, des cookies de session HTTP-only SameSite, des jetons de session et des codes à usage unique hachés, des contrôles d'accès par compte, des limites de téléversement et une limitation de débit. Aucun service internet ne peut promettre une sécurité parfaite. Évitez de téléverser des données très sensibles — dossiers de santé, numéros de compte financier ou pièces d'identité — sauf nécessité claire et droit de les partager.</p>
+
+        <h2>8. Vos choix et droits</h2>
+        <ul>
+          <li><strong>Accès et export.</strong> Le Centre de confiance permet de télécharger une copie JSON de votre compte, de vos espaces, messages, mémoires et historique d'audit. Les jetons de sécurité et codes à usage unique sont exclus.</li>
+          <li><strong>Suppression.</strong> Le Centre de confiance permet de supprimer définitivement votre compte et ses espaces, messages, mémoires, autorisations et historique d'audit.</li>
+          <li><strong>Correction et questions.</strong> Contactez {{CONTACT_FR}} pour demander une correction ou poser une question sur la confidentialité.</li>
+          <li><strong>Retrait du consentement.</strong> Ne cochez pas la case de consentement à l'analyse cloud pour les futures pièces jointes. Vous pouvez aussi cesser d'utiliser le service.</li>
+          <li><strong>Réclamation.</strong> Vous pouvez saisir le Bureau ougandais de protection des données personnelles ou une autorité de protection des données de votre lieu de résidence.</li>
+        </ul>
+
+        <h2>9. Transferts internationaux</h2>
+        <p>Render et Google peuvent traiter des données en dehors de l'Ouganda, notamment aux États-Unis et dans l'Union européenne. Lorsque la loi l'exige, les transferts reposent sur les garanties contractuelles et les conditions de traitement des fournisseurs. Le service est exploité depuis l'Ouganda et s'adresse principalement à des utilisateurs conscients que le traitement d'IA hébergé peut traverser des frontières.</p>
+
+        <h2>10. Enfants</h2>
+        <p>Solizac ne s'adresse pas aux enfants de moins de 16 ans. Ne créez pas de compte pour un enfant de moins de 16 ans et ne téléversez pas ses informations personnelles. Si nous apprenons qu'un tel compte existe, nous le supprimerons.</p>
+
+        <h2>11. Modifications</h2>
+        <p>Nous pouvons mettre à jour cette politique lorsque le service évolue. La date en haut changera et les modifications importantes seront annoncées dans l'application avant leur entrée en vigueur. Si vous continuez à utiliser le service après une mise à jour, la politique mise à jour s'applique.</p>
+
+        <h2>12. Contact</h2>
+        <p>Questions et demandes de confidentialité : {{CONTACT_FR}}. Solizac AI est créé et exploité par Solomon Sserugo · Ouganda.</p>
+
+        <hr />
+        <p class="legal-meta">Solizac AI · Politique de confidentialité · 15 décembre 2026</p>
+      </div>
+
+      <a class="legal-back" href="/" data-legal-back>← Back to Solizac</a>
+    </main>
+  </div>
+  <script src="/static/legal.js"></script>
+</body>
+</html>

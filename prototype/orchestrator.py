@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Any
 
 from . import attachments, compose, config, consent, db, planner, seed, templates
-from .llm import get_backend
+from .llm import get_backend, public_describe
 from .planner import Plan, ToolCall, sentence_name
 from .tools import registry
 
@@ -228,23 +228,18 @@ async def bootstrap(
     session = ensure_session(session_id, language)
     persona = persona or seed.PERSONA
     backend = await get_backend()
-    active = backend.describe()
+    active = public_describe(backend)
     return {
         "app": {
             "name": config.APP_NAME,
             "version": config.VERSION,
             "privacy": (
                 "All messages, contacts and workspace actions are simulated in this "
-                "app's database. Cloud providers are used only when selected."
+                "app's database. Hosted Solizac services are used only when selected."
             ),
         },
         "session": session,
         "persona": persona,
-        "provider": {
-            "requested": getattr(backend, "requested", config.PROVIDER),
-            "active": active["name"],
-            "fallback": bool(getattr(backend, "fallback", False)),
-        },
         "backend": active,
         "languages": config.LANGUAGES,
         "attachments": {
@@ -462,7 +457,8 @@ async def handle_chat(
     attachment: dict[str, Any] | None = None
     if attachment_id:
         attachment = attachments.get(session["id"], attachment_id)
-        cloud = backend.name in {"gemini", "solizac"} and not backend.fallback
+        public = public_describe(backend)
+        cloud = public["cloud"] and not public["fallback"]
         if cloud and not cloud_consent:
             # Analysis goes to the hosted teacher only after explicit consent.
             # The extracted text has already been handled locally, briefly.
@@ -471,22 +467,22 @@ async def handle_chat(
                 "session_id": session["id"],
                 "attachment": attachments.public(attachment),
                 "consent": {
-                    "provider": backend.name,
-                    "provider_label": backend.label,
+                    "provider": public["name"],
+                    "provider_label": public["label"],
                     "scopes": [
                         {
                             "id": "attachment.analyze",
                             "label": "Document analysis",
                             "description": (
                                 f"Read the extracted text of your document for an "
-                                f"analysis with {backend.label}."
+                                f"analysis with {public['label']}."
                             ),
                         }
                     ],
                     "reason": (
-                        "This provider keeps your documents in its cloud. Your "
-                        "original file never leaves this laptop, only the extracted "
-                        "text is analysed."
+                        "Solizac Teacher runs on a hosted service. Your original "
+                        "file is processed in memory and is not stored; only the "
+                        "extracted text is uploaded and analysed."
                     ),
                 },
             }
@@ -638,6 +634,9 @@ async def _answer_attachment(
     # Record the engine that actually answered, not the one that was merely
     # selected. A local fallback must never be audited as a cloud reading.
     provider = composed.engine or "local"
+    cloud = bool(getattr(backend, "cloud", False)) and provider == getattr(
+        backend, "label", ""
+    )
     updated = attachments.mark_analyzed(session_id, attachment["id"], provider)
     consent.audit(
         session_id,
@@ -648,7 +647,7 @@ async def _answer_attachment(
             "format": attachment["extension"].lstrip("."),
             "chars": attachment["chars"],
             "provider": provider,
-            "cloud": provider in {"gemini", "solizac"},
+            "cloud": cloud,
         },
     )
     message = _add_message(

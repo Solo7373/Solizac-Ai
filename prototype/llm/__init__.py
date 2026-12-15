@@ -17,11 +17,7 @@ import httpx
 
 from .. import config
 
-TEACHER_MODEL_FALLBACKS: tuple[str, ...] = (
-    "gemini-3.8-flash",
-    "gemini-flash-latest",
-    "gemini-2.5-flash",
-)
+TEACHER_MODEL_FALLBACKS: tuple[str, ...] = config.GEMINI_MODEL_FALLBACKS
 TEACHER_MAX_ATTEMPTS = 3
 TEACHER_BACKOFF_SECONDS = 2.0
 # Interactive chat should never hang for many minutes when the teacher is
@@ -175,6 +171,10 @@ class LLMError(RuntimeError):
 class OllamaBackend:
     name = "ollama"
     label = "Local model"
+    kind = "local"
+    public_name = "local"
+    cloud = False
+    live = True
 
     def __init__(self, model: str | None = None, url: str | None = None) -> None:
         self.model = model or config.OLLAMA_MODEL
@@ -239,7 +239,12 @@ class GeminiBackend:
     """Teacher-model chat backend backed by the Gemini generateContent API."""
 
     name = "gemini"
-    label = "Gemini"
+    # Public brand. The vendor and model stay in describe() for operators only.
+    label = "Solizac Teacher"
+    kind = "teacher"
+    public_name = "solizac"
+    cloud = True
+    live = True
 
     def __init__(
         self,
@@ -486,6 +491,10 @@ class SolizacBackend:
 
     name = "solizac"
     label = "Solizac API"
+    kind = "api"
+    public_name = "solizac"
+    cloud = True
+    live = True
 
     def __init__(
         self,
@@ -622,6 +631,10 @@ class SolizacBackend:
 class DemoBackend:
     name = "demo"
     label = "Demo engine"
+    kind = "demo"
+    public_name = "demo"
+    cloud = False
+    live = False
 
     def describe(self) -> dict[str, Any]:
         return {
@@ -634,6 +647,71 @@ class DemoBackend:
                 "call is required."
             ),
         }
+
+
+_BACKEND_KINDS = {
+    "ollama": "local",
+    "gemini": "teacher",
+    "solizac": "api",
+    "demo": "demo",
+}
+_PUBLIC_NAMES = {
+    "local": "local",
+    "teacher": "solizac",
+    "api": "solizac",
+    "demo": "demo",
+}
+_PUBLIC_LABELS = {
+    "local": "Local model",
+    "teacher": "Solizac Teacher",
+    "api": "Solizac API",
+    "demo": "Demo engine",
+}
+
+
+def public_describe(backend: Any) -> dict[str, Any]:
+    """Return the client-safe view of the active teacher.
+
+    The vendor, model id, key pool and last error remain in ``describe()`` for
+    operators and server logs. Clients see a Solizac service label only, so an
+    authenticated browser cannot discover the upstream API from bootstrap,
+    health or audit payloads. Test doubles and older adapters that only expose
+    ``name`` still get a safe, inferred view.
+    """
+    name = str(getattr(backend, "name", "demo") or "demo").lower()
+    kind = str(getattr(backend, "kind", "") or _BACKEND_KINDS.get(name, "demo"))
+    if kind not in _PUBLIC_LABELS:
+        kind = _BACKEND_KINDS.get(name, "demo")
+    describe = getattr(backend, "describe", None)
+    raw = describe() if callable(describe) else {}
+    detail = {
+        "teacher": (
+            "Managed multi-model Solizac teacher. The planner, consent layer "
+            "and memory stay local."
+        ),
+        "api": (
+            "Solizac API teacher. The planner, consent layer and memory stay "
+            "local."
+        ),
+        "local": "Runs on this laptop. No cloud calls.",
+        "demo": (
+            "Data-driven demo responses. No model download and no cloud call "
+            "is required."
+        ),
+    }[kind]
+    cloud = kind in {"teacher", "api"}
+    live = kind != "demo"
+    return {
+        "name": _PUBLIC_NAMES[kind],
+        "kind": kind,
+        "label": _PUBLIC_LABELS[kind],
+        "online": bool(raw.get("online", getattr(backend, "online", False))),
+        "cloud": cloud,
+        "live": live,
+        "fallback": bool(getattr(backend, "fallback", False)),
+        "multi_model": kind == "teacher",
+        "detail": detail,
+    }
 
 
 _cache: tuple[float, Any] | None = None

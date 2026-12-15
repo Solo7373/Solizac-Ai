@@ -90,9 +90,13 @@ start commands above, health check `/api/health`, and a 1 GB disk mounted at
 | `SOLIZAC_SMTP_USER` | the full mailbox address |
 | `SOLIZAC_SMTP_PASSWORD` | the provider's app password |
 | `SOLIZAC_SMTP_FROM` | sender address, usually the same mailbox |
+| `SOLIZAC_CONTACT_EMAIL` | monitored privacy/support mailbox shown on `/privacy` and `/terms`; defaults to the sender |
+| `SOLIZAC_OPERATOR_TOKEN` | long random secret enabling `/api/operator/teacher`; leave unset to keep it 404 |
 | `SOLIZAC_PROVIDER` | `gemini` or `demo` |
 | `SOLIZAC_GEMINI_API_KEY` | required for `gemini`; paid tier recommended |
 | `SOLIZAC_GEMINI_API_KEYS` | optional failover keys from separate projects |
+| `SOLIZAC_GEMINI_MODEL` | primary teacher model; keep the default unless a model id is retired |
+| `SOLIZAC_GEMINI_MODELS` | ordered fallback models for the multi-model teacher |
 | `SOLIZAC_GEMINI_TIMEOUT` | `30` seconds per attempt |
 | `SOLIZAC_GEMINI_BUDGET` | `45` seconds total before local fallback |
 | `GOOGLE_CLIENT_ID` | optional; only for Google sign-in |
@@ -101,9 +105,11 @@ start commands above, health check `/api/health`, and a 1 GB disk mounted at
 A free Gemini key cannot keep a public workspace online 24/7: quotas are small
 and shared by every key in the same Google project. Enable billing, set a budget
 alert, use a stable model id, and add an external monitor on `/api/health`.
-`status: degraded` means Gemini is not serving and replies are coming from the
-local composer. See **Keeping Gemini online** in `prototype/README.md` for the
-key-rotation and failover details.
+`status: degraded` means the hosted teacher is not serving and replies are coming
+from the local composer. The browser only ever sees **Solizac Teacher**; vendor,
+model and key details stay server-side. See **Keeping Gemini online** in
+`prototype/README.md` for the model-chain and key-rotation details, and
+**Teacher, branding and legal pages** for the operator diagnostics route.
 
 `SOLIZAC_OTP_TTL`, `SOLIZAC_OTP_RESEND` and `SOLIZAC_OTP_ATTEMPTS` can stay at
 their defaults (10 minutes, 45 seconds, 5 tries). Production always disables
@@ -141,14 +147,22 @@ attached and DNS is live.
 6. Open **Trust Center → Access**. The microphone card should say `Ask when
    used` or `Allowed`; on HTTPS, **Allow microphone** should trigger the browser
    prompt.
-7. Send a chat message. With a Gemini key, Gemini answers when reachable; if
-   every key is cooling down, the deterministic composer takes over and
-   `/api/health` reports `degraded`. Without a key, the demo engine answers.
-8. Sign out. `/api/bootstrap` returns 401 and the sign-in card returns.
-9. Sign in again with the same address and confirm the chat history is intact.
-10. Open **Trust Center → Account** and download the JSON export. Confirm it
+7. Send a chat message. With a Gemini key, the multi-model teacher answers when
+   reachable; if every model and key is cooling down, the deterministic composer
+   takes over and `/api/health` reports `degraded`. Without a key, the demo engine
+   answers. The reply header should say **Solizac Teacher**, never a model or
+   vendor name.
+8. Open `/privacy` and `/terms`. Both should show EN/FR tabs, the configured
+   contact address, Render and Google named as subprocessors, and the developer
+   credit. Confirm the sign-in card and sidebar link to them.
+9. With `SOLIZAC_OPERATOR_TOKEN` set, call the diagnostics route from a trusted
+   shell; without the header it must return 404:
+   `curl -H "X-Solizac-Operator: $TOKEN" https://<service>.onrender.com/api/operator/teacher`
+10. Sign out. `/api/bootstrap` returns 401 and the sign-in card returns.
+11. Sign in again with the same address and confirm the chat history is intact.
+12. Open **Trust Center → Account** and download the JSON export. Confirm it
     contains your workspace and no session-token or verification-code hashes.
-11. If you created a throwaway account, delete it there. The app signs out at
+13. If you created a throwaway account, delete it there. The app signs out at
     once and the address can register cleanly again. Do not delete your only
     real account while testing.
 

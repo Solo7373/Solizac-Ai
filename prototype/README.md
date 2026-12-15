@@ -5,6 +5,12 @@ final-year student and thrift seller in Kampala. Solizac chats, remembers,
 learns rules you teach it, and performs workspace actions only after an explicit,
 scoped permission grant.
 
+**Built by Solomon Sserugo · Uganda.** The public teacher is branded
+**Solizac Teacher**: the browser shows one Solizac service surface while the
+model chain, vendor and key health stay server-side. The upstream provider is
+still disclosed in the published Privacy Policy, as data-protection law
+requires.
+
 It is a real responsive web app: open the same URL on a laptop, desktop or
 phone browser. On desktop it shows a two-column browser workspace with a trust
 sidebar; on smaller screens that sidebar becomes a drawer opened by the menu
@@ -117,6 +123,33 @@ ignored when `SOLIZAC_ENV=production`.
 - Production starts clean: `SOLIZAC_ENV=production` forces debug codes off,
   requires real SMTP delivery, and disables the demo seed, demo scenarios,
   dev login and the API docs. Existing demo data is local only.
+
+## Teacher, branding and legal pages
+
+- **Solizac Teacher is a multi-model service.** The primary model is
+  `SOLIZAC_GEMINI_MODEL` and the ordered fallback chain is
+  `SOLIZAC_GEMINI_MODELS`. If a model id is retired, the primary is rate-limited,
+  or a key is rejected, the adapter walks the chain and rotates keys before it
+  falls back to the local composer. This is the "multi-model teacher" in the
+  product, not a claim that every vendor is different.
+- **Clients do not see the upstream vendor or model.** `/api/bootstrap` and
+  `/api/health` return only the public teacher view: label, kind, online, cloud,
+  fallback and `multi_model`. The health payload deliberately stays HTTP 200 and
+  reports `"status": "degraded"` when a hosted teacher is configured but not
+  serving; monitors must inspect the JSON body.
+- **Operator diagnostics are separate.** Set `SOLIZAC_OPERATOR_TOKEN` and call
+  `GET /api/operator/teacher` with the `X-Solizac-Operator` header from a trusted
+  shell to see the full backend `describe()` payload (vendor, model, key pool,
+  last error). Without the token the route returns 404, so a browser cannot
+  discover it. Never put the operator token in client-side code.
+- **Published legal pages.** `/privacy` and `/terms` are bilingual English/French
+  pages linked from the sign-in card, sidebar and Trust Center. They name Render
+  and Google as subprocessors, explain temporary attachment handling and point to
+  the configured contact. `SOLIZAC_CONTACT_EMAIL` sets that address; if it is
+  unset, the verified `SOLIZAC_SMTP_FROM` mailbox is used.
+- **Developer credit.** "Built by Solomon Sserugo · Uganda" appears on the
+  sign-in card, in the sidebar and in the Trust Center. The same credit is in
+  this README and the launch docs.
 
 ## Browser permissions
 
@@ -341,6 +374,8 @@ The tests use a temporary database per test. They never touch
 | `SOLIZAC_SMTP_PASSWORD` | *(unset)* | SMTP app password; never the mailbox password |
 | `SOLIZAC_SMTP_FROM` | SMTP user | Sender address shown in the verification email |
 | `SOLIZAC_SMTP_TIMEOUT` | `20` | Seconds before an SMTP connection fails |
+| `SOLIZAC_CONTACT_EMAIL` | SMTP sender | Public contact on the Privacy and Terms pages and privacy requests |
+| `SOLIZAC_OPERATOR_TOKEN` | *(unset)* | Enables the operator-only `/api/operator/teacher` diagnostics route; unset means 404 |
 | `SOLIZAC_OTP_TTL` | `600` | Verification-code lifetime in seconds |
 | `SOLIZAC_OTP_RESEND` | `45` | Minimum seconds between codes to one address |
 | `SOLIZAC_OTP_ATTEMPTS` | `5` | Wrong guesses before a code is consumed |
@@ -365,7 +400,8 @@ The tests use a temporary database per test. They never touch
 | `SOLIZAC_OLLAMA_MODEL` | `qwen2.5:0.5b-instruct` | Optional local model |
 | `SOLIZAC_GEMINI_API_KEY` | *(unset)* | Primary Gemini key (required for `SOLIZAC_PROVIDER=gemini`) |
 | `SOLIZAC_GEMINI_API_KEYS` | *(unset)* | Optional comma-separated failover keys from separate projects |
-| `SOLIZAC_GEMINI_MODEL` | `gemini-3.5-flash` | Gemini model |
+| `SOLIZAC_GEMINI_MODEL` | `gemini-3.5-flash` | Primary teacher model |
+| `SOLIZAC_GEMINI_MODELS` | three known flash fallbacks | Ordered fallback models for the multi-model teacher; comma/space separated |
 | `SOLIZAC_GEMINI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta` | Gemini API base |
 | `SOLIZAC_GEMINI_TIMEOUT` | `30` | Seconds per Gemini attempt |
 | `SOLIZAC_GEMINI_BUDGET` | `45` | Total seconds for one teacher request before local fallback |
@@ -493,8 +529,10 @@ execute action, or a device action.
   YAML, TOML, INI, XML, HTML, PDF, Word `.docx`, an image or an audio clip) sends
   it to `POST /api/attachments`, which text-extracts documents in memory and keeps
   only the extracted text.
-- The original bytes are discarded after extraction. Only the extracted text is
-  stored, with a 60-minute retention window and a delete endpoint.
+- The original document bytes are discarded after text extraction. Only the
+  extracted text is stored, with a 60-minute retention window and a delete
+  endpoint. Images and audio are kept as a temporary server-side copy for the
+  same window so multimodal analysis can run; the copy is blanked after expiry.
 - Before chat is sent with an attachment, the server checks the active provider.
   For Gemini or the Solizac API the request must carry `cloud_consent: true`;
   otherwise Solizac answers `attachment_consent_required`. The UI shows an

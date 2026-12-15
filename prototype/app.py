@@ -8,13 +8,15 @@ account's data.
 from __future__ import annotations
 
 import asyncio
+import hmac
+import html
 import urllib.parse
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -29,7 +31,7 @@ from . import (
     orchestrator,
     verification,
 )
-from .llm import get_backend
+from .llm import get_backend, public_describe
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -225,43 +227,102 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
     async def index():
         return FileResponse(STATIC_DIR / "index.html")
 
+    def _legal_page(filename: str) -> HTMLResponse:
+        """Serve the public legal page with a real, configured contact.
+
+        The pages ship with placeholders so no invented support address is
+        published. If SMTP is configured, the verified sender mailbox is the
+        default contact; operators can set SOLIZAC_CONTACT_EMAIL explicitly.
+        """
+        body = (STATIC_DIR / filename).read_text(encoding="utf-8")
+        email = config.CONTACT_EMAIL
+        if email:
+            safe_email = html.escape(email)
+            href = html.escape(email, quote=True)
+            contact_en = (
+                f'<a href="mailto:{href}">{safe_email}</a>'
+            )
+            contact_fr = contact_en
+        else:
+            contact_en = "the support contact shown in your Solizac workspace"
+            contact_fr = "le contact d'assistance indiqué dans votre espace Solizac"
+        body = body.replace("{{CONTACT_EN}}", contact_en)
+        body = body.replace("{{CONTACT_FR}}", contact_fr)
+        return HTMLResponse(
+            body,
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/privacy")
+    async def privacy():
+        return _legal_page("privacy.html")
+
+    @app.get("/terms")
+    async def terms():
+        return _legal_page("terms.html")
+
     @app.get("/favicon.ico")
     async def favicon():
         return Response(status_code=204)
 
+    @app.get("/api/operator/teacher")
+    async def operator_teacher(request: Request):
+        """Operator-only vendor/model diagnostics.
+
+        Public clients can see whether the teacher is degraded, but not which
+        upstream vendor or model is serving. This route is invisible (404)
+        unless SOLIZAC_OPERATOR_TOKEN is configured and the caller presents it.
+        """
+        supplied = request.headers.get("x-solizac-operator", "")
+        if not config.OPERATOR_TOKEN or not hmac.compare_digest(
+            supplied, config.OPERATOR_TOKEN
+        ):
+            raise HTTPException(status_code=404)
+        backend = await get_backend()
+        return JSONResponse(
+            content={
+                "requested": getattr(backend, "requested", config.PROVIDER),
+                "fallback": bool(getattr(backend, "fallback", False)),
+                "teacher": backend.describe(),
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
     @app.get("/api/health")
     async def health():
         backend = await get_backend()
-        active = backend.describe()
-        # A demo/Ollama workspace is healthy by design. A hosted backend is
-        # degraded when configuration silently falls back to demo or every
-        # Gemini key is cooling down after rate-limit/auth failures.
+        active = public_describe(backend)
+        # A demo/Ollama workspace is healthy by design. A hosted teacher is
+        # degraded when configuration silently falls back to demo or every key
+        # is cooling down after rate-limit/auth failures. The public payload
+        # deliberately hides the upstream vendor, model id and key health.
         requested = getattr(backend, "requested", config.PROVIDER)
-        hosted = requested in {"gemini", "solizac"} or active.get("name") in {
-            "gemini",
-            "solizac",
-        }
-        healthy = (not hosted) or (
-            not getattr(backend, "fallback", False)
-            and bool(active.get("online"))
+        hosted = requested in {"gemini", "solizac"} or active["cloud"]
+        fallback = bool(getattr(backend, "fallback", False))
+        healthy = (not hosted) or (not fallback and active["online"])
+        teacher_status = (
+            "degraded"
+            if not healthy
+            else ("demo" if active["kind"] == "demo" else active["kind"])
         )
         return {
             "status": "ok" if healthy else "degraded",
             "app": config.APP_NAME,
             "version": config.VERSION,
-            "provider": {
-                "requested": requested,
-                "active": active["name"],
-                "fallback": bool(getattr(backend, "fallback", False)),
-                "online": bool(active.get("online")),
+            "teacher": {
+                "label": active["label"],
+                "status": teacher_status,
+                "online": active["online"],
+                "cloud": active["cloud"],
+                "fallback": fallback,
+                "multi_model": active["multi_model"],
             },
-            "backend": active,
             "auth": {
                 "google": auth.google_configured(),
                 "email_code": verification.available(),
                 "dev_login": auth.dev_login_enabled(),
             },
-            "privacy": "local data; cloud calls only when a hosted provider is selected",
+            "privacy": "local data; hosted Solizac services only when selected",
         }
 
     # ---------------------------------------------------------------- auth

@@ -918,6 +918,23 @@ class BackendTests(PrototypeCase):
             self.assertTrue(backend.fallback)
         await llm.get_backend(force=True)
 
+    def test_public_teacher_view_hides_vendor_model_and_key_material(self) -> None:
+        backend = llm.GeminiBackend(
+            api_key="super-secret-key", model="gemini-3.5-flash"
+        )
+        public = llm.public_describe(backend)
+        payload = json.dumps(public).lower()
+        self.assertEqual(public["name"], "solizac")
+        self.assertEqual(public["label"], "Solizac Teacher")
+        self.assertTrue(public["multi_model"])
+        self.assertTrue(public["cloud"])
+        self.assertNotIn("provider", public)
+        self.assertNotIn("keys", public)
+        self.assertNotIn("gemini", payload)
+        self.assertNotIn("google", payload)
+        self.assertNotIn("super-secret", payload)
+        self.assertNotIn("last_error", public)
+
     async def test_draft_prompt_includes_learned_rules(self) -> None:
         captured: dict = {}
 
@@ -1439,7 +1456,7 @@ class AttachmentTests(PrototypeCase):
 
         class FakeBackend:
             name = "gemini"
-            label = "Gemini teacher"
+            label = "Solizac Teacher"
             fallback = False
 
             async def complete(self, system, user, max_tokens=320, temperature=0.6):
@@ -1455,7 +1472,8 @@ class AttachmentTests(PrototypeCase):
                 self.session_id, "Summarise.", "en", attachment_id=saved["id"]
             )
             self.assertEqual(denied["type"], "attachment_consent_required")
-            self.assertEqual(denied["consent"]["provider"], "gemini")
+            self.assertEqual(denied["consent"]["provider"], "solizac")
+            self.assertEqual(denied["consent"]["provider_label"], "Solizac Teacher")
             self.assertEqual(
                 denied["attachment"]["status"], "ready"
             )
@@ -1510,7 +1528,7 @@ class AttachmentTests(PrototypeCase):
 
         class FakeBackend:
             name = "gemini"
-            label = "Gemini teacher"
+            label = "Solizac Teacher"
             fallback = False
 
             async def complete_multimodal(self, **kwargs):  # pragma: no cover
@@ -1602,9 +1620,72 @@ class ApiTests(unittest.TestCase):
         finally:
             llm._cache = None
         self.assertEqual(health["status"], "degraded")
-        self.assertEqual(health["provider"]["requested"], "gemini")
-        self.assertEqual(health["provider"]["active"], "demo")
-        self.assertTrue(health["provider"]["fallback"])
+        self.assertEqual(health["teacher"]["status"], "degraded")
+        self.assertEqual(health["teacher"]["label"], "Demo engine")
+        self.assertTrue(health["teacher"]["fallback"])
+        self.assertFalse(health["teacher"]["multi_model"])
+        self.assertNotIn("provider", health)
+        self.assertNotIn("gemini", json.dumps(health).lower())
+        self.assertNotIn("google", json.dumps(health["teacher"]).lower())
+
+    def test_legal_pages_credit_and_operator_diagnostics(self) -> None:
+        llm._cache = None
+        try:
+            with mock.patch.object(
+                config, "CONTACT_EMAIL", "privacy@example.com"
+            ), mock.patch.object(
+                config, "OPERATOR_TOKEN", "operator-secret"
+            ), mock.patch.object(
+                config, "PROVIDER", "gemini"
+            ), mock.patch.object(
+                config, "GEMINI_API_KEY", "test-key"
+            ), mock.patch.object(
+                config, "GEMINI_EXTRA_KEYS", ()
+            ):
+                with TestClient(create_app(self.db_path)) as client:
+                    index = client.get("/")
+                    self.assertEqual(index.status_code, 200)
+                    self.assertIn("Solomon Sserugo", index.text)
+                    self.assertIn("/privacy", index.text)
+                    self.assertIn("/terms", index.text)
+
+                    privacy = client.get("/privacy")
+                    self.assertEqual(privacy.status_code, 200)
+                    self.assertIn("Google LLC", privacy.text)
+                    self.assertIn("privacy@example.com", privacy.text)
+                    self.assertIn("Politique de confidentialité", privacy.text)
+
+                    terms = client.get("/terms")
+                    self.assertEqual(terms.status_code, 200)
+                    self.assertIn("Solomon Sserugo", terms.text)
+                    self.assertIn("Conditions d'utilisation", terms.text)
+
+                    self.assertEqual(
+                        client.get("/api/operator/teacher").status_code, 404
+                    )
+                    self.assertEqual(
+                        client.get(
+                            "/api/operator/teacher",
+                            headers={"x-solizac-operator": "wrong"},
+                        ).status_code,
+                        404,
+                    )
+
+                    health = client.get("/api/health").json()
+                    self.assertEqual(health["teacher"]["label"], "Solizac Teacher")
+                    self.assertTrue(health["teacher"]["multi_model"])
+                    self.assertNotIn("gemini", json.dumps(health).lower())
+
+                    diagnostics = client.get(
+                        "/api/operator/teacher",
+                        headers={"x-solizac-operator": "operator-secret"},
+                    )
+                    self.assertEqual(diagnostics.status_code, 200)
+                    payload = diagnostics.json()
+                    self.assertEqual(payload["teacher"]["name"], "gemini")
+                    self.assertIn("model", payload["teacher"])
+        finally:
+            llm._cache = None
 
     def test_bootstrap_chat_consent_audit_and_static_assets(self) -> None:
         with TestClient(create_app(self.db_path)) as client:

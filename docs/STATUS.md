@@ -1,6 +1,6 @@
 # Status and remaining work
 
-Updated 14 December 2026. This is the launch view: what is shipped, what is
+Updated 15 December 2026. This is the launch view: what is shipped, what is
 still missing, and what is blocked on accounts, credentials or decisions.
 
 ## Shipped
@@ -18,10 +18,23 @@ still missing, and what is blocked on accounts, credentials or decisions.
 - Desktop-first dashboard with a responsive off-canvas sidebar, the
   Obsidian & Ivory theme (dark by default, warm ivory light mode) and a static
   desktop layout.
-- Gemini reliability layer: key pool with cooldowns, `Retry-After` and daily
-  quota handling, invalid-key parking, jittered retries, header auth, a
-  45-second request budget, a concurrency cap, truthful audit engine labels,
-  a degraded health state and a visible degraded badge.
+- Multi-model teacher reliability layer: an ordered model chain, key pool with
+  cooldowns, `Retry-After` and daily quota handling, invalid-key parking,
+  jittered retries, header auth, a 45-second request budget, a concurrency cap,
+  truthful audit engine labels, a degraded health state and a visible degraded
+  badge.
+- White-label boundary: clients receive only the public teacher view
+  (`Solizac Teacher`, kind, online, cloud, fallback, `multi_model`). Vendor,
+  model ids and key health stay server-side and appear only behind the
+  operator-only `/api/operator/teacher` route when `SOLIZAC_OPERATOR_TOKEN` is
+  set. `/api/health` returns HTTP 200 with `status: degraded` when the hosted
+  teacher is not serving.
+- Bilingual English/French `/privacy` and `/terms` pages naming the real
+  subprocessors (Render, Google Gemini, SMTP/Gmail, Wikipedia for public facts),
+  with a configurable contact address and links from the sign-in card, sidebar
+  and Trust Center.
+- Developer credit “Built by Solomon Sserugo · Uganda” on the sign-in card, in
+  the sidebar and in the Trust Center.
 - Automated tests, Render blueprint and deployment/privacy/demo docs.
 - Account data export and typed-confirmation deletion, including a full
   workspace export and one-transaction erase of account-owned rows.
@@ -51,11 +64,19 @@ still missing, and what is blocked on accounts, credentials or decisions.
    Render only.
 5. **Uptime monitoring.** Add an external monitor that checks the JSON body of
    `/api/health` for `"status":"degraded"` and alerts. Render's own health check
-   only keeps the process alive; it does not tell anyone Gemini stopped serving.
+   only keeps the process alive; it does not tell anyone the teacher stopped
+   serving.
 6. **Off-instance backup copy.** The app now snapshots the database to the same
    Render disk. Copy the newest snapshot to separate storage on a schedule and
    rehearse a restore; same-disk copies do not survive losing the disk.
-7. **Legal pages.** Privacy policy and terms are not published as pages.
+7. **Public contact address.** Set `SOLIZAC_CONTACT_EMAIL` to a monitored
+   mailbox (or confirm the SMTP sender is acceptable) so the Privacy and Terms
+   pages publish a real route for data requests. Set
+   `SOLIZAC_OPERATOR_TOKEN` in Render for private diagnostics, and never in the
+   browser.
+8. **Legal review.** The pages are written to match the service, but an
+   individual operator charging businesses should have the privacy policy and
+   terms reviewed for Ugandan data-protection and consumer law before paid use.
 
 ### P1 - reliability, security and scale
 
@@ -69,6 +90,10 @@ still missing, and what is blocked on accounts, credentials or decisions.
   public.
 - Write a secret-rotation runbook and rehearse rotating the Gemini and SMTP
   credentials.
+- Commercial readiness before charging businesses: pick a payment processor,
+  define plan limits and usage metering, add tenant/workspace isolation for
+  business accounts, and publish a data-processing addendum. The plan and open
+  decisions are in `docs/COMMERCIAL.md`.
 
 ### P2 - product and R&D
 
@@ -97,6 +122,8 @@ still missing, and what is blocked on accounts, credentials or decisions.
 | Gemini | Paid-tier project, API key and budget alert |
 | Monitoring | Uptime monitor endpoint and alert recipient |
 | Domain | Optional custom domain and DNS access |
+| Legal contact | Monitored support/privacy mailbox for `SOLIZAC_CONTACT_EMAIL` |
+| Paid use | Pricing, billing provider and business-terms decision |
 
 ## Gemini 24/7 in one paragraph
 

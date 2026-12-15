@@ -54,6 +54,23 @@ GEMINI_EXTRA_KEYS = tuple(
 GEMINI_MODEL = (
     os.environ.get("SOLIZAC_GEMINI_MODEL") or os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash"
 ).strip()
+# The teacher is intentionally multi-model: if a model id is retired or the
+# primary is rate-limited, the adapter walks this ordered chain before falling
+# back to the local composer. Operators can override the chain without a code
+# change. Vendor/model names stay server-side; clients see "Solizac Teacher".
+GEMINI_MODEL_FALLBACKS = tuple(
+    dict.fromkeys(
+        name.strip()
+        for name in re.split(
+            r"[,;\s]+",
+            os.environ.get(
+                "SOLIZAC_GEMINI_MODELS",
+                "gemini-3.8-flash,gemini-flash-latest,gemini-2.5-flash",
+            ),
+        )
+        if name.strip()
+    )
+)
 GEMINI_BASE_URL = (
     os.environ.get("SOLIZAC_GEMINI_BASE_URL")
     or os.environ.get("GEMINI_BASE_URL")
@@ -233,6 +250,18 @@ SMTP_STARTTLS = _env_flag(
     "SOLIZAC_SMTP_STARTTLS", "0" if SMTP_SSL else "1"
 ) and not SMTP_SSL
 SMTP_TIMEOUT_SECONDS = float(os.environ.get("SOLIZAC_SMTP_TIMEOUT", "20"))
+# Public contact for privacy/terms requests. Defaults to the verified sender
+# mailbox so the legal pages never invent an address; set it explicitly when a
+# dedicated support mailbox exists.
+CONTACT_EMAIL = (
+    os.environ.get("SOLIZAC_CONTACT_EMAIL") or SMTP_FROM
+).strip()
+
+# Optional operator-only diagnostics. When set, GET /api/operator/teacher
+# returns vendor/model/key health to a caller presenting this token. The route
+# is hidden (404) when the token is unset or wrong, so public clients never see
+# provider internals.
+OPERATOR_TOKEN = (os.environ.get("SOLIZAC_OPERATOR_TOKEN") or "").strip()
 
 # --- Backups ------------------------------------------------------------
 # The hosted app keeps accounts and chats on one persistent disk, so a daily

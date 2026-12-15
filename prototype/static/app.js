@@ -12,7 +12,6 @@ const state = {
   device: null,
   scenarios: [],
   backend: null,
-  provider: null,
   attachments: null,
   auth: null,
   micPermission: "unknown",
@@ -245,10 +244,10 @@ const UI_TEXT = {
   "app.title": { en: "Solizac AI — your day, sorted", fr: "Solizac AI — votre journée, organisée" },
   "engine.demo": { en: "Demo engine", fr: "Moteur démo" },
   "engine.fallback": { en: "Demo fallback", fr: "Repli démo" },
-  "engine.degraded": { en: "Gemini · local fallback", fr: "Gemini · repli local" },
+  "engine.degraded": { en: "Solizac Teacher · local fallback", fr: "Solizac Teacher · repli local" },
   "engine.degradedDetail": {
-    en: "Gemini is configured but not currently serving. Replies come from the local composer until the key recovers.",
-    fr: "Gemini est configuré mais ne répond pas pour le moment. Les réponses viennent du composeur local jusqu'au rétablissement de la clé.",
+    en: "Solizac Teacher is configured but not currently serving. Replies come from the local composer until the model recovers.",
+    fr: "Solizac Teacher est configuré mais ne répond pas pour le moment. Les réponses viennent du composeur local jusqu'au rétablissement du modèle.",
   },
   "engine.model": { en: "Model", fr: "Modèle" },
   "engine.status": { en: "Engine status", fr: "État du moteur" },
@@ -298,7 +297,7 @@ const UI_TEXT = {
   "attach.deletedAfter": { en: "deleted after {minutes} min", fr: "supprimé après {minutes} min" },
   "attach.consentAudio": { en: "Send this recording to {provider} for transcription. It is deleted after the analysis window.", fr: "Envoyer cet enregistrement à {provider} pour transcription. Il est supprimé après la fenêtre d'analyse." },
   "attach.consentImage": { en: "Send this image to {provider} for analysis. It is deleted after the analysis window.", fr: "Envoyer cette image à {provider} pour analyse. Elle est supprimée après la fenêtre d'analyse." },
-  "attach.consentDoc": { en: "Send the extracted text to {provider} for analysis. The original file stays on this laptop.", fr: "Envoyer le texte extrait à {provider} pour analyse. Le fichier original reste sur cet ordinateur." },
+  "attach.consentDoc": { en: "Send the extracted text to {provider} for analysis. Your original file is not stored.", fr: "Envoyer le texte extrait à {provider} pour analyse. Votre fichier original n'est pas conservé." },
   "attach.uploadFailed": { en: "Attachment failed ({status})", fr: "Échec de la pièce jointe ({status})" },
   "attach.remove": { en: "Remove attachment", fr: "Retirer la pièce jointe" },
   "attach.delete": { en: "Delete", fr: "Supprimer" },
@@ -331,7 +330,7 @@ const UI_TEXT = {
     fr: "Je peux réfléchir avec vous, retenir ce que vous choisissez, aider à rédiger des réponses et lire un document, une image ou une note vocale sur demande. Les faits publics sont cités, et rien de privé ne quitte votre espace sans votre consentement.",
   },
   "welcome.ollama": { en: "Local model connected", fr: "Modèle local connecté" },
-  "welcome.gemini": { en: "Gemini teacher connected", fr: "Professeur Gemini connecté" },
+  "welcome.teacher": { en: "Solizac Teacher connected", fr: "Solizac Teacher connecté" },
   "welcome.solizac": { en: "Solizac API connected", fr: "API Solizac connectée" },
   "welcome.demo": {
     en: "Demo engine · sample replies only, no cloud model connected",
@@ -342,6 +341,14 @@ const UI_TEXT = {
     fr: "Le moteur IA est indisponible pour le moment ; les réponses peuvent être limitées.",
   },
   "welcome.there": { en: "there", fr: "vous" },
+  "credit.line": {
+    en: "Built by Solomon Sserugo · Uganda",
+    fr: "Créé par Solomon Sserugo · Ouganda",
+    sw: "Imeundwa na Solomon Sserugo · Uganda",
+    lg: "Yakolebwa Solomon Sserugo · Uganda",
+  },
+  "credit.privacy": { en: "Privacy", fr: "Confidentialité", sw: "Faragha", lg: "Ekyama" },
+  "credit.terms": { en: "Terms", fr: "Conditions", sw: "Masharti", lg: "Ebisale" },
   "source.savedCopy": { en: "saved copy", fr: "copie enregistrée" },
   "msg.attachedImage": { en: "Attached image", fr: "Image jointe" },
   "attach.deleted": { en: "deleted", fr: "supprimé" },
@@ -406,8 +413,8 @@ const UI_TEXT = {
   "trust.checkAgain": { en: "Check again", fr: "Vérifier à nouveau" },
   "trust.filePicker": { en: "File picker", fr: "Sélecteur de fichiers" },
   "trust.filesNote": {
-    en: "The paperclip opens your browser's file picker. Files are read in your browser first; nothing goes to a cloud model until you tick its consent box and press send. Files expire after the analysis window.",
-    fr: "Le trombone ouvre le sélecteur de fichiers. Les fichiers sont d'abord lus dans votre navigateur ; rien ne part vers un modèle cloud avant la case de consentement et l'envoi. Les fichiers expirent après la fenêtre d'analyse.",
+    en: "The paperclip opens your browser's file picker. A file is uploaded only when you press send; documents are text-extracted on the server and the original bytes are not kept. Nothing goes to a cloud model until you tick its consent box and press send. Files expire after the analysis window.",
+    fr: "Le trombone ouvre le sélecteur de fichiers. Un fichier n'est téléversé qu'après l'envoi ; les documents sont convertis en texte sur le serveur et les octets originaux ne sont pas conservés. Rien ne part vers un modèle cloud avant la case de consentement et l'envoi. Les fichiers expirent après la fenêtre d'analyse.",
   },
   "trust.scoped": { en: "Access is scoped, time-bounded and revocable. Revoking is immediate.", fr: "L'accès est limité, temporaire et révocable. La révocation est immédiate." },
   "trust.noAccess": { en: "No active access. Solizac will ask again next time.", fr: "Aucun accès actif. Solizac redemandera la prochaine fois." },
@@ -538,7 +545,7 @@ const UI_TEXT = {
   "audit.ruleDeleted": { en: "Rule deleted", fr: "Règle supprimée" },
   "call.speaking": { en: "Speaking…", fr: "Lecture…" },
   "call.providerSolizac": { en: "the Solizac API", fr: "l'API Solizac" },
-  "call.providerGemini": { en: "Gemini", fr: "Gemini" },
+  "call.providerTeacher": { en: "Solizac Teacher", fr: "Solizac Teacher" },
   "call.ended": { en: "Voice call ended", fr: "Appel vocal terminé" },
   "call.endedDemo": { en: "Call ended · demo", fr: "Appel terminé · démo" },
   "draft.newMessage": { en: "New message", fr: "Nouveau message" },
@@ -1036,12 +1043,12 @@ function welcomeHtml() {
     state.persona?.short_name ||
     state.persona?.name?.split(" ")[0] ||
     t("welcome.there");
-  const backendName = state.backend?.name;
-  const engineNote = backendName === "ollama"
+  const kind = state.backend?.kind;
+  const engineNote = kind === "local"
     ? `<span class="welcome-note">${icon("check")} ${t("welcome.ollama")}</span>`
-    : backendName === "gemini"
-      ? `<span class="welcome-note">${icon("check")} ${t("welcome.gemini")}</span>`
-      : backendName === "solizac"
+    : kind === "teacher"
+      ? `<span class="welcome-note">${icon("check")} ${t("welcome.teacher")}</span>`
+      : kind === "api"
         ? `<span class="welcome-note">${icon("check")} ${t("welcome.solizac")}</span>`
         : state.auth?.demo_mode
           ? `<span class="welcome-note">${icon("spark")} ${t("welcome.demo")}</span>`
@@ -1293,12 +1300,13 @@ async function refreshScenarioLabels() {
 
 function updateEngine() {
   const backend = state.backend || {};
-  const live = ["ollama", "gemini", "solizac"].includes(backend.name);
+  const live = !!backend.live;
   const degraded = live && backend.online === false;
+  const fallback = !!backend.fallback;
   engineDot.classList.toggle("live", live && !degraded);
   engineLabel.textContent = live
     ? (degraded ? t("engine.degraded") : (backend.label || t("engine.model")))
-    : (state.provider?.fallback ? t("engine.fallback") : t("engine.demo"));
+    : (fallback ? t("engine.fallback") : t("engine.demo"));
   engineBadge.title = degraded
     ? t("engine.degradedDetail")
     : (backend.detail || t("engine.status"));
@@ -1346,8 +1354,7 @@ function setBusy(busy) {
 /* ---------------------------------------------------------- attachments */
 
 function isCloudBackend() {
-  const name = state.backend?.name;
-  return name === "gemini" || name === "solizac";
+  return !!state.backend?.cloud;
 }
 
 function attachmentConsentRequired() {
@@ -1398,9 +1405,9 @@ function renderAttachmentTray() {
     attachMeta.textContent = `${kindLabel} · ${(Number(sizeBytes) / 1024).toFixed(1)} KB${charText} · ${t("attach.limit", { limit })} · ${t("attach.deletedAfter", { minutes: state.attachments?.ttl_minutes || 60 })}`;
   }
   if (attachConsentRow) {
-    attachConsentRow.hidden = !(isCloudBackend() && state.backend?.name);
+    attachConsentRow.hidden = !(isCloudBackend() && state.backend?.label);
     if (attachConsentText) {
-      const provider = state.backend?.name === "solizac" ? t("call.providerSolizac") : t("call.providerGemini");
+      const provider = callProviderLabel();
       if (kind === "audio") {
         attachConsentText.textContent = t("attach.consentAudio", { provider });
       } else if (kind === "image") {
@@ -1888,7 +1895,6 @@ function applyBootstrap(data) {
   state.device = data.device || null;
   state.scenarios = data.scenarios || [];
   state.backend = data.backend || null;
-  state.provider = data.provider || null;
   state.attachments = data.attachments || null;
   state.persona = data.persona || null;
   state.user = data.user || null;
@@ -2066,7 +2072,7 @@ async function sendMessage(text) {
       clearAttachmentUI();
       renderChat();
     } else if (response.type === "attachment_consent_required") {
-      toast(t("toast.consentTo", { provider: response.consent?.provider_label || t("call.providerGemini") }));
+      toast(t("toast.consentTo", { provider: response.consent?.provider_label || t("call.providerTeacher") }));
       return;
     } else if (response.type === "permission_required") {
       appendMessage(response.message);
@@ -2344,10 +2350,24 @@ async function refreshDevice() {
 }
 
 function renderTrust() {
-  if (state.trustTab === "audit") trustBody.innerHTML = auditHtml();
-  else if (state.trustTab === "access") trustBody.innerHTML = accessHtml();
-  else if (state.trustTab === "memory") trustBody.innerHTML = memoryHtml();
-  else trustBody.innerHTML = accountHtml();
+  let content;
+  if (state.trustTab === "audit") content = auditHtml();
+  else if (state.trustTab === "access") content = accessHtml();
+  else if (state.trustTab === "memory") content = memoryHtml();
+  else content = accountHtml();
+  trustBody.innerHTML = content + creditHtml();
+}
+
+function creditHtml() {
+  return `
+    <div class="trust-credit">
+      <span>${t("credit.line")}</span>
+      <span class="trust-credit-links">
+        <a href="/privacy" target="_blank" rel="noopener">${t("credit.privacy")}</a>
+        <span aria-hidden="true">·</span>
+        <a href="/terms" target="_blank" rel="noopener">${t("credit.terms")}</a>
+      </span>
+    </div>`;
 }
 
 function accountHtml() {
@@ -2613,7 +2633,7 @@ function setCallStatus(text) {
 }
 
 function callProviderLabel() {
-  return state.backend?.name === "solizac" ? t("call.providerSolizac") : t("call.providerGemini");
+  return state.backend?.label || t("call.providerTeacher");
 }
 
 function resetCallChrome() {
