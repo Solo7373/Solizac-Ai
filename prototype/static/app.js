@@ -334,8 +334,8 @@ const UI_TEXT = {
   "welcome.gemini": { en: "Gemini teacher connected", fr: "Professeur Gemini connecté" },
   "welcome.solizac": { en: "Solizac API connected", fr: "API Solizac connectée" },
   "welcome.demo": {
-    en: "Demo engine · set SOLIZAC_PROVIDER=gemini or solizac for free-form chat",
-    fr: "Moteur de démo · définissez SOLIZAC_PROVIDER=gemini ou solizac pour le chat libre",
+    en: "Demo engine · sample replies only, no cloud model connected",
+    fr: "Moteur de démo · réponses d'exemple uniquement, aucun modèle cloud connecté",
   },
   "welcome.limited": {
     en: "The AI engine is unavailable right now, so replies may be limited.",
