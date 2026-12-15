@@ -10,7 +10,7 @@ is interchangeable with the ChatGPT teacher in the distillation loop.
 
 Environment:
     GEMINI_API_KEY  - required teacher key.
-    GEMINI_MODEL    - optional, default ``gemini-3.5-flash``.
+    GEMINI_MODEL    - optional, default ``gemini-3.8-flash``.
     GEMINI_BASE_URL - optional, default
                       ``https://generativelanguage.googleapis.com/v1beta``.
 """
@@ -27,7 +27,7 @@ from typing import Any
 
 import httpx
 
-DEFAULT_MODEL = "gemini-3.5-flash"
+DEFAULT_MODEL = "gemini-3.8-flash"
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 ENDPOINT = "{base}/models/{model}:generateContent"
 

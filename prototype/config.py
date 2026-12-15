@@ -52,12 +52,14 @@ GEMINI_EXTRA_KEYS = tuple(
     )
 )
 GEMINI_MODEL = (
-    os.environ.get("SOLIZAC_GEMINI_MODEL") or os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash"
+    os.environ.get("SOLIZAC_GEMINI_MODEL") or os.environ.get("GEMINI_MODEL") or "gemini-3.8-flash"
 ).strip()
 # The teacher is intentionally multi-model: if a model id is retired or the
 # primary is rate-limited, the adapter walks this ordered chain before falling
 # back to the local composer. Operators can override the chain without a code
 # change. Vendor/model names stay server-side; clients see "Solizac Teacher".
+# As of December 2026, Gemini 3.8 Flash and 3.6 Flash are the current GA Flash
+# models; `gemini-3.5-flash` is a legacy alias that auto-routes to 3.6 Flash.
 GEMINI_MODEL_FALLBACKS = tuple(
     dict.fromkeys(
         name.strip()
@@ -65,7 +67,7 @@ GEMINI_MODEL_FALLBACKS = tuple(
             r"[,;\s]+",
             os.environ.get(
                 "SOLIZAC_GEMINI_MODELS",
-                "gemini-3.8-flash,gemini-flash-latest,gemini-2.5-flash",
+                "gemini-3.6-flash,gemini-flash-latest",
             ),
         )
         if name.strip()

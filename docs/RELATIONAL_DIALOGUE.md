@@ -202,7 +202,7 @@ $env:GEMINI_API_KEY = "<your-gemini-key>"
 ```
 
 Teacher settings are env-driven or CLI-overridable: `GEMINI_API_KEY` (required),
-`GEMINI_MODEL` (default `gemini-3.5-flash`) and `GEMINI_BASE_URL`. The system
+`GEMINI_MODEL` (default `gemini-3.8-flash`) and `GEMINI_BASE_URL`. The system
 instruction and the JSON schema stay fixed on the Solizac persona, so a Gemini
 batch teaches the same tone contract as a ChatGPT batch. Gemini 3.x flash spends
 part of the output budget on hidden "thinking" tokens by default; the script

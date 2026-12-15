@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 
 set "SOLIZAC_BACKEND=gemini"
-set "SOLIZAC_GEMINI_MODEL=gemini-3.5-flash"
+set "SOLIZAC_GEMINI_MODEL=gemini-3.8-flash"
 set "PYTHONIOENCODING=utf-8"
 
 if exist "D:\AI\venv\Scripts\python.exe" (

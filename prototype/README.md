@@ -127,11 +127,16 @@ ignored when `SOLIZAC_ENV=production`.
 ## Teacher, branding and legal pages
 
 - **Solizac Teacher is a multi-model service.** The primary model is
-  `SOLIZAC_GEMINI_MODEL` and the ordered fallback chain is
-  `SOLIZAC_GEMINI_MODELS`. If a model id is retired, the primary is rate-limited,
+  `SOLIZAC_GEMINI_MODEL` (default `gemini-3.8-flash`) and the ordered fallback
+  chain is `SOLIZAC_GEMINI_MODELS` (default `gemini-3.6-flash` and
+  `gemini-flash-latest`). If a model id is retired, the primary is rate-limited,
   or a key is rejected, the adapter walks the chain and rotates keys before it
   falls back to the local composer. This is the "multi-model teacher" in the
-  product, not a claim that every vendor is different.
+  product, not a claim that every vendor is different. Note that as of December
+  2026 `gemini-3.5-flash` is a legacy alias that still resolves for existing
+  callers but routes to `gemini-3.6-flash`; new deployments should use the
+  current GA ids above. Operators can override both settings without a code
+  change.
 - **Clients do not see the upstream vendor or model.** `/api/bootstrap` and
   `/api/health` return only the public teacher view: label, kind, online, cloud,
   fallback and `multi_model`. The health payload deliberately stays HTTP 200 and
@@ -400,8 +405,8 @@ The tests use a temporary database per test. They never touch
 | `SOLIZAC_OLLAMA_MODEL` | `qwen2.5:0.5b-instruct` | Optional local model |
 | `SOLIZAC_GEMINI_API_KEY` | *(unset)* | Primary Gemini key (required for `SOLIZAC_PROVIDER=gemini`) |
 | `SOLIZAC_GEMINI_API_KEYS` | *(unset)* | Optional comma-separated failover keys from separate projects |
-| `SOLIZAC_GEMINI_MODEL` | `gemini-3.5-flash` | Primary teacher model |
-| `SOLIZAC_GEMINI_MODELS` | three known flash fallbacks | Ordered fallback models for the multi-model teacher; comma/space separated |
+| `SOLIZAC_GEMINI_MODEL` | `gemini-3.8-flash` | Primary teacher model |
+| `SOLIZAC_GEMINI_MODELS` | `gemini-3.6-flash, gemini-flash-latest` | Ordered fallback models for the multi-model teacher; comma/space separated |
 | `SOLIZAC_GEMINI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta` | Gemini API base |
 | `SOLIZAC_GEMINI_TIMEOUT` | `30` | Seconds per Gemini attempt |
 | `SOLIZAC_GEMINI_BUDGET` | `45` | Total seconds for one teacher request before local fallback |
@@ -436,7 +441,7 @@ The deterministic demo fallback keeps its neutral small-talk layer for
 reliability; the full persona change lives in the R&D dialogue data.
 
 `gemini` uses the Gemini teacher model (`SOLIZAC_GEMINI_MODEL`, default
-`gemini-3.5-flash`) through the Generative Language API. It is the teacher-model
+`gemini-3.8-flash`) through the Generative Language API. It is the teacher-model
 path for the R&D dialogue training, and it can also answer conversational chat
 when it is reachable; the deterministic planner, consent layer and citation checks
 still run in front of it, and the deterministic composer takes over if the model

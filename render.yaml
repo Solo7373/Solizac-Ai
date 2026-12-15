@@ -21,7 +21,7 @@ services:
       - key: SOLIZAC_PROVIDER
         value: gemini
       - key: SOLIZAC_GEMINI_MODEL
-        value: gemini-3.5-flash
+        value: gemini-3.8-flash
       - key: SOLIZAC_GEMINI_TIMEOUT
         value: "30"
       - key: SOLIZAC_GEMINI_BUDGET
