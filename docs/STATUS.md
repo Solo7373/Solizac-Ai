@@ -106,18 +106,20 @@ still missing, and what is blocked on accounts, credentials or decisions.
 
 ### Zero-cost preview path (no upfront payment)
 
-1. Create a free Render web service from this repo without a disk
-   (`SOLIZAC_ENV=production`, `SOLIZAC_PROVIDER=gemini` with a free Google AI
-   Studio key or `demo`).
-2. Configure Brevo HTTPS email (free, verified sender, 300/day) with
-   `SOLIZAC_EMAIL_PROVIDER=brevo`, `SOLIZAC_BREVO_API_KEY`,
-   `SOLIZAC_EMAIL_FROM` and `SOLIZAC_CONTACT_EMAIL`.
-3. Deploy, open the `onrender.com` URL, and run `python scripts/preflight.py`
+1. Create a free Brevo account, verify a sender address and create a
+   transactional API key.
+2. In Render choose **New → Blueprint**, connect this repository, and set the
+   Blueprint Path to `render.free.yaml` (`plan: free`, no disk).
+3. Enter `SOLIZAC_BREVO_API_KEY`, `SOLIZAC_EMAIL_FROM` and
+   `SOLIZAC_CONTACT_EMAIL` when prompted. The preview starts with
+   `SOLIZAC_PROVIDER=demo`; add a free Google AI Studio key and switch to
+   `gemini` later if desired.
+4. Deploy, open the `onrender.com` URL, and run `python scripts/preflight.py`
    from the Render Shell. Warnings about no persistent disk, backups off, and
    free-tier tradeoffs are expected; FAIL rows are not.
-4. Use the preview to validate onboarding, chat and email delivery. Move to the
-   paid Starter blueprint before inviting real users or storing real work, since
-   free instances sleep and lose all data on restart/redeploy.
+5. Use the preview to validate onboarding, chat and email delivery. Move to the
+   paid Starter blueprint (`render.yaml`) before inviting real users or storing
+   real work, since free instances sleep and lose all data on restart/redeploy.
 
 ### P1 - reliability, security and scale
 

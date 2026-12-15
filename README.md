@@ -38,8 +38,10 @@ button that opens it as a drawer. No app install is needed. The demo engine
 needs no model download and fits on this laptop. Start with
 [`prototype/README.md`](prototype/README.md) and the investor walkthrough in
 [`docs/SOLIZAC_DEMO.md`](docs/SOLIZAC_DEMO.md). Launch steps are in
-[`docs/DEPLOY_RENDER.md`](docs/DEPLOY_RENDER.md), with day-2 monitoring, secret
-rotation and restore procedures in [`docs/OPERATIONS.md`](docs/OPERATIONS.md).
+[`docs/DEPLOY_RENDER.md`](docs/DEPLOY_RENDER.md) using `render.free.yaml` for a
+free preview or `render.yaml` for the durable launch shape, with day-2
+monitoring, secret rotation and restore procedures in
+[`docs/OPERATIONS.md`](docs/OPERATIONS.md).
 
 The 2.15M-parameter model below remains the long-term R&D track; the prototype
 uses deterministic planning plus curated/local language composition so a live

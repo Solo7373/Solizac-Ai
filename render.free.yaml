@@ -1,0 +1,61 @@
+# Zero-cost preview Blueprint for Solizac.
+#
+# Use this file ONLY for a disposable preview or demo:
+#   Render Dashboard -> New -> Blueprint -> select this repo
+#   -> Blueprint Path: render.free.yaml
+#
+# This plan has no persistent disk. Accounts, chats and uploads disappear on
+# sleep, restart or redeploy, and the service sleeps after inactivity. Email
+# sign-in uses Brevo's HTTPS API because Render's free web plan blocks outbound
+# SMTP. Move to render.yaml (paid Starter + disk) before real use.
+services:
+  - type: web
+    name: solizac-preview
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-web.txt
+    startCommand: uvicorn prototype.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: SOLIZAC_ENV
+        value: production
+      # Demo engine works without a Gemini key. After adding a free Google AI
+      # Studio key in Environment, change this value to "gemini".
+      - key: SOLIZAC_PROVIDER
+        value: demo
+      - key: SOLIZAC_SEED_DEMO
+        value: "0"
+      - key: SOLIZAC_DEMO_MODE
+        value: "0"
+      - key: SOLIZAC_DEV_LOGIN
+        value: "0"
+      - key: SOLIZAC_WEB
+        value: "1"
+      - key: SOLIZAC_BACKUP_ENABLED
+        value: "0"
+      # Brevo HTTPS email (free plan: 300 emails/day, verified sender needed).
+      # Required to create accounts on the preview; leave blank only for a
+      # no-sign-in UI smoke test.
+      - key: SOLIZAC_EMAIL_PROVIDER
+        value: brevo
+      - key: SOLIZAC_BREVO_API_KEY
+        sync: false
+      - key: SOLIZAC_EMAIL_FROM
+        sync: false
+      - key: SOLIZAC_CONTACT_EMAIL
+        sync: false
+      # Optional Google sign-in; add later in Environment if needed.
+      # - key: GOOGLE_CLIENT_ID
+      #   sync: false
+      # - key: GOOGLE_CLIENT_SECRET
+      #   sync: false
+      # Optional Gemini key for hosted replies; also set
+      # SOLIZAC_PROVIDER=gemini when adding it.
+      # - key: SOLIZAC_GEMINI_API_KEY
+      #   sync: false
+      # Optional operator diagnostics token.
+      # - key: SOLIZAC_OPERATOR_TOKEN
+      #   sync: false

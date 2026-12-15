@@ -98,6 +98,8 @@ to `_send_brevo_email` in `prototype/verification.py`.
    example `https://solizac-xxxx.onrender.com`.
 5. Open the URL and send yourself a code. If the email does not arrive, check
    the [common failures](#7-common-failures) section. Google is not required.
+   For a zero-cost preview, use `render.free.yaml` instead of `render.yaml` as
+   described below.
 
 ### Manual path — same durable setup
 
@@ -111,8 +113,26 @@ Use this only to demo the hosted app or test the onboarding flow. Accounts,
 chats, attachments and backups disappear when the free service sleeps or
 redeploys, and the browser may wait while Render cold-starts it.
 
-1. In Render, create a **Web Service** manually (or use a throwaway branch that
-   changes `render.yaml` to `plan: free` and removes the `disk` block).
+**Blueprint path (recommended for preview):**
+
+1. Create a free Brevo account, verify a sender address and create a
+   transactional API key (section 2, Option A).
+2. In Render, choose **New → Blueprint**, connect this repository, and set
+   **Blueprint Path** to `render.free.yaml`.
+3. Fill the prompted environment variables:
+   - `SOLIZAC_BREVO_API_KEY` — your Brevo transactional API key
+   - `SOLIZAC_EMAIL_FROM` — your verified Brevo sender
+   - `SOLIZAC_CONTACT_EMAIL` — your monitored mailbox
+4. Deploy and open the `https://<service>.onrender.com` URL. The preview starts
+   with `SOLIZAC_PROVIDER=demo` and `SOLIZAC_BACKUP_ENABLED=0`; no disk is
+   attached.
+5. Optional later in Render → Environment: add `SOLIZAC_GEMINI_API_KEY` and
+   change `SOLIZAC_PROVIDER` to `gemini` for hosted teacher replies, or add
+   Google OAuth variables.
+
+**Manual path (equivalent):**
+
+1. In Render, create a **Web Service** manually.
 2. Build command: `pip install -r requirements-web.txt`.
    Start command: `uvicorn prototype.app:app --host 0.0.0.0 --port $PORT`.
    Health check path: `/api/health`. Choose the **Free** instance type and do
@@ -122,7 +142,7 @@ redeploys, and the browser may wait while Render cold-starts it.
    | Variable | Value |
    | --- | --- |
    | `SOLIZAC_ENV` | `production` |
-   | `SOLIZAC_PROVIDER` | `gemini` (optional free Google AI Studio key) or `demo` |
+   | `SOLIZAC_PROVIDER` | `demo` for preview, or `gemini` with a free Google AI Studio key |
    | `SOLIZAC_EMAIL_PROVIDER` | `brevo` |
    | `SOLIZAC_BREVO_API_KEY` | your free Brevo API key |
    | `SOLIZAC_EMAIL_FROM` | your verified Brevo sender |
