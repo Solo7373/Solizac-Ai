@@ -13,15 +13,19 @@ The sign-up handshake has three distinct states, each enforced by the server:
 
 Debug mode is for local testing only: it prints the code to the server terminal
 and returns it in the API response instead of sending mail. Production forces
-it off, so a missing SMTP configuration fails closed with a clear error. On
-Render, outbound SMTP needs a paid instance and port 465 (implicit TLS) or 587
-(STARTTLS); port 25 is blocked on every plan.
+it off, so missing email delivery configuration fails closed with a clear
+error. Two transports are supported: Brevo's transactional email API over
+HTTPS (works on Render's free web plan, where outbound SMTP ports 25/465/587
+are blocked) and SMTP on port 465 (implicit TLS) or 587 (STARTTLS) for paid
+Render instances or self-hosting.
 """
 from __future__ import annotations
 
 import asyncio
 import hashlib
 import hmac
+import html
+import logging
 import re
 import secrets
 import smtplib
@@ -32,14 +36,20 @@ from email.message import EmailMessage
 from email.utils import formataddr
 from typing import Any
 
+import httpx
+
 from . import config, db
+
+logger = logging.getLogger(__name__)
 
 # Deliberately conservative: one @, no whitespace, and a dot in the domain.
 # Full RFC validation is the mail provider's job; this rejects obvious mistakes
-# before we ever open an SMTP connection.
+# before we ever open a network connection.
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s.]+(?:\.[^@\s.]+)+$")
 MAX_CODES_PER_HOUR = 8
 REGISTRATION_TTL_SECONDS = 600
+BREVO_API_URL = "https://api.brevo.com/v3/smtp/email"
+EMAIL_SENDER_NAME = "Solizac AI"
 
 
 class VerificationError(RuntimeError):
@@ -77,8 +87,30 @@ def _parse(value: str | None) -> datetime | None:
     return parsed
 
 
+def selected_email_provider() -> str | None:
+    """Return the active email transport, or None when it is not configured.
+
+    ``SOLIZAC_EMAIL_PROVIDER`` may pin ``brevo`` or ``smtp``. In ``auto`` mode
+    Brevo is preferred when both its API key and a sender address exist, since
+    HTTPS works on free and paid Render services; SMTP is the fallback. Unknown
+    values fail closed rather than guessing a transport.
+    """
+    choice = (config.EMAIL_PROVIDER or "auto").strip().lower()
+    brevo_ready = bool(config.BREVO_API_KEY and config.EMAIL_FROM)
+    smtp_ready = bool(config.SMTP_HOST and config.EMAIL_FROM)
+    if choice == "brevo":
+        return "brevo" if brevo_ready else None
+    if choice == "smtp":
+        return "smtp" if smtp_ready else None
+    if choice in {"", "auto"}:
+        if brevo_ready:
+            return "brevo"
+        return "smtp" if smtp_ready else None
+    return None
+
+
 def email_configured() -> bool:
-    return bool(config.SMTP_HOST and config.SMTP_FROM)
+    return selected_email_provider() is not None
 
 
 def debug_enabled() -> bool:
@@ -172,11 +204,12 @@ async def issue_code(raw_email: str) -> dict[str, Any]:
     """Create a fresh code and deliver it, or fail without leaking a code.
 
     Every check here happens before the code is generated, so a throttled
-    request cannot receive a usable value. If SMTP fails, the stored row is
+    request cannot receive a usable value. If delivery fails, the stored row is
     deleted so a retry does not silently sit behind the resend cooldown.
     """
     email = normalize_email(raw_email)
-    if not available():
+    provider = selected_email_provider()
+    if not (provider or debug_enabled()):
         raise VerificationError(
             "Email verification is not configured on this server yet.",
             status=503,
@@ -249,13 +282,23 @@ async def issue_code(raw_email: str) -> dict[str, Any]:
         )
     else:
         try:
-            # smtplib is blocking; run it off the event loop so one slow mail
-            # server does not stall every other request.
-            await asyncio.to_thread(_send_email_sync, email, code)
+            if provider == "brevo":
+                await _send_brevo_email(email, code)
+            else:
+                # smtplib is blocking; run it off the event loop so one slow
+                # mail server does not stall every other request.
+                await asyncio.to_thread(_send_email_sync, email, code)
         except Exception as exc:
             db.execute("DELETE FROM verification_codes WHERE id = ?", (code_id,))
+            # Keep the provider reason in the server log (without secrets or
+            # response bodies) while clients only see a generic message.
+            logger.warning(
+                "Verification email delivery via %s failed: %s",
+                provider or "unconfigured",
+                exc,
+            )
             raise VerificationError(
-                "I couldn't send the email. Check the SMTP settings and try again.",
+                "I couldn't send the email. Check the email delivery settings and try again.",
                 status=503,
             ) from exc
 
@@ -272,46 +315,62 @@ async def issue_code(raw_email: str) -> dict[str, Any]:
     return result
 
 
-def _send_email_sync(email: str, code: str) -> None:
-    """Send the code over SMTP from a worker thread.
-
-    Port 465 uses implicit TLS (SMTP_SSL); port 587 uses STARTTLS. The two are
-    configured separately because mixing them up produces a timeout that looks
-    like bad credentials. Render blocks port 25 on every plan and blocks 465/587
-    on free services, so this path requires the paid Starter instance.
-    """
-    if not email_configured():
-        raise VerificationError(
-            "Email verification is not configured on this server yet.",
-            status=503,
-        )
-
-    message = EmailMessage()
-    message["Subject"] = "Your Solizac verification code"
-    message["From"] = formataddr(("Solizac AI", config.SMTP_FROM))
-    message["To"] = email
+def _verification_message(code: str) -> tuple[str, str, str]:
+    """Return the subject, plain-text body and HTML body for a sign-in code."""
     minutes = max(1, config.OTP_TTL_SECONDS // 60)
-    message.set_content(
+    subject = "Your Solizac verification code"
+    text = (
         "Hi,\n\n"
         f"Your Solizac verification code is: {code}\n\n"
         f"It expires in {minutes} minutes and can be used once.\n"
         "If you didn't ask to sign in, you can ignore this email.\n\n"
         "— Solizac"
     )
+    html_body = (
+        "<p>Hi,</p>"
+        "<p>Your Solizac verification code is: "
+        f"<strong>{html.escape(code)}</strong></p>"
+        f"<p>It expires in {minutes} minutes and can be used once.</p>"
+        "<p>If you didn't ask to sign in, you can ignore this email.</p>"
+        "<p>— Solizac</p>"
+    )
+    return subject, text, html_body
+
+
+def _send_email_sync(email: str, code: str) -> None:
+    """Send the code over SMTP from a worker thread.
+
+    Port 465 uses implicit TLS (SMTP_SSL); port 587 uses STARTTLS. The two are
+    configured separately because mixing them up produces a timeout that looks
+    like bad credentials. Render blocks port 25 on every plan and blocks 465/587
+    on free services, so this path requires a paid instance or self-hosting.
+    """
+    if not (config.SMTP_HOST and config.EMAIL_FROM):
+        raise VerificationError(
+            "Email verification is not configured on this server yet.",
+            status=503,
+        )
+
+    subject, text, _html_body = _verification_message(code)
+    message = EmailMessage()
+    message["Subject"] = subject
+    message["From"] = formataddr((EMAIL_SENDER_NAME, config.EMAIL_FROM))
+    message["To"] = email
+    message.set_content(text)
 
     context = ssl.create_default_context()
     if config.SMTP_SSL:
         server: smtplib.SMTP = smtplib.SMTP_SSL(
             config.SMTP_HOST,
             config.SMTP_PORT,
-            timeout=config.SMTP_TIMEOUT_SECONDS,
+            timeout=config.EMAIL_TIMEOUT_SECONDS,
             context=context,
         )
     else:
         server = smtplib.SMTP(
             config.SMTP_HOST,
             config.SMTP_PORT,
-            timeout=config.SMTP_TIMEOUT_SECONDS,
+            timeout=config.EMAIL_TIMEOUT_SECONDS,
         )
     try:
         server.ehlo()
@@ -326,6 +385,41 @@ def _send_email_sync(email: str, code: str) -> None:
             server.quit()
         except Exception:
             pass
+
+
+async def _send_brevo_email(email: str, code: str) -> None:
+    """Send the code through Brevo's HTTPS transactional email API.
+
+    This uses port 443 instead of SMTP, so it works on Render's free web plan.
+    The API key is sent only in the ``api-key`` header and is never logged.
+    """
+    if not (config.BREVO_API_KEY and config.EMAIL_FROM):
+        raise VerificationError(
+            "Email verification is not configured on this server yet.",
+            status=503,
+        )
+
+    subject, text, html_body = _verification_message(code)
+    payload = {
+        "sender": {"name": EMAIL_SENDER_NAME, "email": config.EMAIL_FROM},
+        "to": [{"email": email}],
+        "subject": subject,
+        "textContent": text,
+        "htmlContent": html_body,
+    }
+    async with httpx.AsyncClient(timeout=config.EMAIL_TIMEOUT_SECONDS) as client:
+        response = await client.post(
+            BREVO_API_URL,
+            json=payload,
+            headers={
+                "api-key": config.BREVO_API_KEY,
+                "accept": "application/json",
+            },
+        )
+    if response.status_code >= 400:
+        raise RuntimeError(
+            f"Brevo transactional email returned HTTP {response.status_code}"
+        )
 
 
 def verify_code(raw_email: str, raw_code: str) -> dict[str, Any]:

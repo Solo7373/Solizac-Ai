@@ -58,11 +58,11 @@
         <ul>
           <li><strong>Google Gemini API.</strong> When the hosted teacher is active, your chat message, the recent conversation needed for context, and any saved memories included in the prompt are sent to Google to generate a reply. When you explicitly consent to analyse an attachment, the extracted document text or the temporary image/audio copy is also sent. Google's handling, retention and model-improvement practices depend on the API tier and terms in force. For confidential business material, use a paid API tier with appropriate data-processing terms.</li>
           <li><strong>Render Services, Inc.</strong> Render hosts the application, terminates HTTPS and stores the SQLite database on a persistent disk, including backups. Render therefore processes account and workspace data on our behalf.</li>
-          <li><strong>Email delivery.</strong> A configured SMTP provider — Gmail by default — receives your email address and the one-time sign-in code. Google may also process delivery metadata if Gmail is used.</li>
+          <li><strong>Email delivery.</strong> A configured email provider receives your email address and the one-time sign-in code. Depending on configuration this is either Brevo's transactional email API or an SMTP provider such as Gmail. The provider may also process delivery metadata.</li>
           <li><strong>Wikipedia.</strong> If public-fact lookup is enabled and you ask a public question, only that short public question is sent to Wikipedia's API. Your account data, messages and contacts are not included.</li>
           <li><strong>Payment processor (future).</strong> If paid plans launch, a payment provider will process billing data. We will name it here before charging.</li>
         </ul>
-        <p>The current subprocessors are therefore Render (hosting), Google (Gemini API, optional Gmail SMTP and optional Google sign-in) and, for email delivery only, any SMTP provider the operator configures instead of Gmail. Wikipedia is a public-data source, not a processor of your account data.</p>
+        <p>The current subprocessors are therefore Render (hosting), Google (Gemini API, optional Gmail SMTP and optional Google sign-in) and, for email delivery only, Brevo when its transactional email API is configured or any other email provider the operator configures. Wikipedia is a public-data source, not a processor of your account data.</p>
 
         <h2>5. Consent</h2>
         <p>Text chat with the hosted teacher is part of the service. If you do not want a message sent to the AI subprocessor, do not send that message. Attachment analysis through the cloud teacher requires a separate consent tick each time; you can decline and still use the local extract where the app supports it. Withdrawing consent stops future cloud analysis but does not undo processing that already happened.</p>
@@ -90,7 +90,7 @@
         </ul>
 
         <h2>9. International transfers</h2>
-        <p>Render and Google may process data outside Uganda, including in the United States and the European Union. Where required, transfers rely on the providers' contractual safeguards and data-processing terms. The service is operated from Uganda and is primarily intended for users who understand that hosted AI processing may cross borders.</p>
+        <p>Render, Google and, where configured, Brevo may process data outside Uganda, including in the United States and the European Union. Where required, transfers rely on the providers' contractual safeguards and data-processing terms. The service is operated from Uganda and is primarily intended for users who understand that hosted AI processing may cross borders.</p>
 
         <h2>10. Children</h2>
         <p>Solizac is not directed to children under 16. Do not create an account for a child under 16 or upload a child's personal information. If we learn that such an account exists, we will remove it.</p>
@@ -138,11 +138,11 @@
         <ul>
           <li><strong>API Google Gemini.</strong> Lorsque le professeur hébergé est actif, votre message, la conversation récente nécessaire au contexte et les mémoires incluses dans l'invite sont envoyés à Google pour générer une réponse. Lorsque vous consentez explicitement à analyser une pièce jointe, le texte extrait ou la copie temporaire de l'image/audio est également envoyé. Le traitement, la conservation et les pratiques d'amélioration de Google dépendent de l'offre API et des conditions en vigueur. Pour des documents d'affaires confidentiels, utilisez une offre payante avec des conditions de traitement des données appropriées.</li>
           <li><strong>Render Services, Inc.</strong> Render héberge l'application, termine le HTTPS et stocke la base SQLite sur un disque persistant, y compris les sauvegardes. Render traite donc les données de compte et d'espace de travail pour notre compte.</li>
-          <li><strong>Envoi des e-mails.</strong> Un fournisseur SMTP configuré — Gmail par défaut — reçoit votre adresse e-mail et le code de connexion à usage unique. Google peut aussi traiter des métadonnées d'acheminement si Gmail est utilisé.</li>
+          <li><strong>Envoi des e-mails.</strong> Un fournisseur d'e-mail configuré reçoit votre adresse e-mail et le code de connexion à usage unique. Selon la configuration, il s'agit de l'API e-mail transactionnelle de Brevo ou d'un fournisseur SMTP tel que Gmail. Le fournisseur peut aussi traiter des métadonnées d'acheminement.</li>
           <li><strong>Wikipédia.</strong> Si la recherche de faits publics est activée et que vous posez une question publique, seule cette courte question publique est envoyée à l'API de Wikipédia. Vos données de compte, messages et contacts ne sont pas inclus.</li>
           <li><strong>Prestataire de paiement (futur).</strong> Si des offres payantes sont lancées, un prestataire traitera les données de facturation. Nous le nommerons ici avant tout paiement.</li>
         </ul>
-        <p>Les sous-traitants actuels sont donc Render (hébergement), Google (API Gemini, SMTP Gmail facultatif et connexion Google facultative) et, pour l'envoi des e-mails uniquement, tout fournisseur SMTP configuré par l'exploitant à la place de Gmail. Wikipédia est une source de données publiques, et non un sous-traitant de vos données de compte.</p>
+        <p>Les sous-traitants actuels sont donc Render (hébergement), Google (API Gemini, SMTP Gmail facultatif et connexion Google facultative) et, pour l'envoi des e-mails uniquement, Brevo lorsque son API e-mail transactionnelle est configurée ou tout autre fournisseur d'e-mail configuré par l'exploitant. Wikipédia est une source de données publiques, et non un sous-traitant de vos données de compte.</p>
 
         <h2>5. Consentement</h2>
         <p>La conversation texte avec le professeur hébergé fait partie du service. Si vous ne souhaitez pas qu'un message soit envoyé au sous-traitant d'IA, ne l'envoyez pas. L'analyse d'une pièce jointe par le professeur cloud exige une case de consentement distincte à chaque fois ; vous pouvez refuser et conserver l'extrait local lorsque l'application le permet. Le retrait du consentement arrête les futures analyses cloud mais n'annule pas le traitement déjà effectué.</p>
@@ -170,7 +170,7 @@
         </ul>
 
         <h2>9. Transferts internationaux</h2>
-        <p>Render et Google peuvent traiter des données en dehors de l'Ouganda, notamment aux États-Unis et dans l'Union européenne. Lorsque la loi l'exige, les transferts reposent sur les garanties contractuelles et les conditions de traitement des fournisseurs. Le service est exploité depuis l'Ouganda et s'adresse principalement à des utilisateurs conscients que le traitement d'IA hébergé peut traverser des frontières.</p>
+        <p>Render, Google et, le cas échéant, Brevo peuvent traiter des données en dehors de l'Ouganda, notamment aux États-Unis et dans l'Union européenne. Lorsque la loi l'exige, les transferts reposent sur les garanties contractuelles et les conditions de traitement des fournisseurs. Le service est exploité depuis l'Ouganda et s'adresse principalement à des utilisateurs conscients que le traitement d'IA hébergé peut traverser des frontières.</p>
 
         <h2>10. Enfants</h2>
         <p>Solizac ne s'adresse pas aux enfants de moins de 16 ans. Ne créez pas de compte pour un enfant de moins de 16 ans et ne téléversez pas ses informations personnelles. Si nous apprenons qu'un tel compte existe, nous le supprimerons.</p>

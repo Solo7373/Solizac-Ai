@@ -10,9 +10,12 @@ Run with:
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import io
 import json
 import os
+import re
+import sys
 import tempfile
 import unittest
 import wave
@@ -39,6 +42,7 @@ from prototype import (
     orchestrator,
     planner,
     templates,
+    verification,
 )
 from prototype.app import create_app
 from prototype.planner import ToolCall
@@ -1652,6 +1656,7 @@ class ApiTests(unittest.TestCase):
                     privacy = client.get("/privacy")
                     self.assertEqual(privacy.status_code, 200)
                     self.assertIn("Google LLC", privacy.text)
+                    self.assertIn("Brevo", privacy.text)
                     self.assertIn("privacy@example.com", privacy.text)
                     self.assertIn("Politique de confidentialité", privacy.text)
 
@@ -1972,10 +1977,13 @@ class ApiTests(unittest.TestCase):
         with (
             mock.patch.object(config, "OTP_DEBUG", False),
             mock.patch.object(config, "IS_PRODUCTION", True),
+            mock.patch.object(config, "EMAIL_PROVIDER", "auto"),
             mock.patch.object(config, "SMTP_HOST", ""),
             mock.patch.object(config, "SMTP_FROM", ""),
             mock.patch.object(config, "SMTP_USER", ""),
             mock.patch.object(config, "SMTP_PASSWORD", ""),
+            mock.patch.object(config, "BREVO_API_KEY", ""),
+            mock.patch.object(config, "EMAIL_FROM", ""),
         ):
             with TestClient(create_app(self.db_path)) as client:
                 status = client.get("/api/auth/status").json()
@@ -1987,6 +1995,136 @@ class ApiTests(unittest.TestCase):
                 self.assertIn(
                     "not configured", response.json()["detail"].lower()
                 )
+
+    def test_email_provider_selection_prefers_brevo_and_respects_override(self) -> None:
+        with (
+            mock.patch.object(config, "EMAIL_PROVIDER", "auto"),
+            mock.patch.object(config, "BREVO_API_KEY", "brevo-key"),
+            mock.patch.object(config, "EMAIL_FROM", "codes@example.com"),
+            mock.patch.object(config, "SMTP_HOST", "smtp.example.com"),
+        ):
+            self.assertEqual(verification.selected_email_provider(), "brevo")
+            self.assertTrue(verification.email_configured())
+        with (
+            mock.patch.object(config, "EMAIL_PROVIDER", "smtp"),
+            mock.patch.object(config, "BREVO_API_KEY", "brevo-key"),
+            mock.patch.object(config, "EMAIL_FROM", "codes@example.com"),
+            mock.patch.object(config, "SMTP_HOST", "smtp.example.com"),
+        ):
+            self.assertEqual(verification.selected_email_provider(), "smtp")
+        with (
+            mock.patch.object(config, "EMAIL_PROVIDER", "brevo"),
+            mock.patch.object(config, "BREVO_API_KEY", ""),
+            mock.patch.object(config, "EMAIL_FROM", "codes@example.com"),
+            mock.patch.object(config, "SMTP_HOST", "smtp.example.com"),
+        ):
+            self.assertIsNone(verification.selected_email_provider())
+            self.assertFalse(verification.email_configured())
+        with (
+            mock.patch.object(config, "EMAIL_PROVIDER", "pigeon"),
+            mock.patch.object(config, "BREVO_API_KEY", "brevo-key"),
+            mock.patch.object(config, "EMAIL_FROM", "codes@example.com"),
+            mock.patch.object(config, "SMTP_HOST", "smtp.example.com"),
+        ):
+            self.assertIsNone(verification.selected_email_provider())
+
+    def test_brevo_email_delivery_uses_https_api_without_leaking_code(self) -> None:
+        captured: dict = {}
+
+        class FakeResponse:
+            status_code = 201
+
+        class FakeClient:
+            def __init__(self, *args, **kwargs) -> None:
+                captured["timeout"] = kwargs.get("timeout")
+
+            async def __aenter__(self) -> "FakeClient":
+                return self
+
+            async def __aexit__(self, *exc) -> bool:
+                return False
+
+            async def post(self, url, **kwargs) -> FakeResponse:
+                captured["url"] = url
+                captured["headers"] = kwargs["headers"]
+                captured["payload"] = kwargs["json"]
+                return FakeResponse()
+
+        with (
+            mock.patch.object(config, "OTP_DEBUG", False),
+            mock.patch.object(config, "IS_PRODUCTION", True),
+            mock.patch.object(config, "EMAIL_PROVIDER", "auto"),
+            mock.patch.object(config, "BREVO_API_KEY", "brevo-test-key"),
+            mock.patch.object(config, "EMAIL_FROM", "codes@example.com"),
+            mock.patch.object(config, "SMTP_HOST", "smtp.example.com"),
+            mock.patch.object(config, "SMTP_FROM", "smtp@example.com"),
+            mock.patch.object(config, "OTP_RESEND_SECONDS", 0),
+            mock.patch.object(config, "SEED_DEMO", False),
+            mock.patch.object(verification.httpx, "AsyncClient", FakeClient),
+        ):
+            with TestClient(create_app(self.db_path)) as client:
+                status = client.get("/api/auth/status").json()
+                self.assertTrue(status["email_code"])
+                start = client.post(
+                    "/auth/email/start", json={"email": "Person@Example.com"}
+                )
+                self.assertEqual(start.status_code, 200)
+                self.assertEqual(start.json()["masked"], "pe••••@example.com")
+                self.assertNotIn("debug_code", start.json())
+
+        self.assertEqual(captured["url"], verification.BREVO_API_URL)
+        self.assertEqual(captured["headers"]["api-key"], "brevo-test-key")
+        self.assertEqual(captured["payload"]["sender"]["email"], "codes@example.com")
+        self.assertEqual(captured["payload"]["sender"]["name"], "Solizac AI")
+        self.assertEqual(
+            captured["payload"]["to"], [{"email": "person@example.com"}]
+        )
+        body = captured["payload"]["textContent"]
+        match = re.search(r"\b(\d{6})\b", body)
+        self.assertIsNotNone(match)
+        code = match.group(1)
+        self.assertNotIn(code, start.text)
+        self.assertIn(code, captured["payload"]["htmlContent"])
+
+    def test_brevo_failure_deletes_code_and_returns_generic_error(self) -> None:
+        class FakeResponse:
+            status_code = 401
+
+        class FakeClient:
+            def __init__(self, *args, **kwargs) -> None:
+                pass
+
+            async def __aenter__(self) -> "FakeClient":
+                return self
+
+            async def __aexit__(self, *exc) -> bool:
+                return False
+
+            async def post(self, url, **kwargs) -> FakeResponse:
+                return FakeResponse()
+
+        with (
+            mock.patch.object(config, "OTP_DEBUG", False),
+            mock.patch.object(config, "IS_PRODUCTION", True),
+            mock.patch.object(config, "EMAIL_PROVIDER", "brevo"),
+            mock.patch.object(config, "BREVO_API_KEY", "bad-key"),
+            mock.patch.object(config, "EMAIL_FROM", "codes@example.com"),
+            mock.patch.object(config, "OTP_RESEND_SECONDS", 0),
+            mock.patch.object(verification.httpx, "AsyncClient", FakeClient),
+        ):
+            with TestClient(create_app(self.db_path)) as client:
+                failed = client.post(
+                    "/auth/email/start", json={"email": "person@example.com"}
+                )
+                self.assertEqual(failed.status_code, 503)
+                detail = failed.json()["detail"].lower()
+                self.assertIn("email delivery settings", detail)
+                self.assertNotIn("brevo", detail)
+                rows = db.fetchall(
+                    "SELECT id FROM verification_codes WHERE destination = ?",
+                    ("person@example.com",),
+                )
+                self.assertEqual(rows, [])
 
     def test_production_hides_api_docs(self) -> None:
         with mock.patch.object(config, "IS_PRODUCTION", True):
@@ -2342,6 +2480,148 @@ class BackupTests(unittest.TestCase):
             backup.verify_backup(corrupt)
         with self.assertRaises(backup.BackupError):
             backup.create_backup(self.backups / "missing.db", self.backups)
+
+
+def _load_preflight_module():
+    name = "solizac_preflight"
+    if name in sys.modules:
+        return sys.modules[name]
+    path = Path(__file__).resolve().parents[2] / "scripts" / "preflight.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+class PreflightTests(unittest.TestCase):
+    """The deployment preflight never prints secrets and catches launch blockers."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.preflight = _load_preflight_module()
+        self.base = {
+            "IS_PRODUCTION": True,
+            "ENV": "production",
+            "PUBLIC_URL": "https://solizac.example.com",
+            "COOKIE_SECURE": True,
+            "SEED_DEMO": False,
+            "DEMO_MODE": False,
+            "DEV_LOGIN": False,
+            "OTP_DEBUG": False,
+            "DB_PATH": self.root / "data" / "solizac.db",
+            "BACKUP_ENABLED": True,
+            "BACKUP_DIR": self.root / "backups",
+            "BACKUP_KEEP": 7,
+            "BACKUP_INTERVAL_HOURS": 24.0,
+            "EMAIL_PROVIDER": "auto",
+            "BREVO_API_KEY": "test-brevo-key",
+            "EMAIL_FROM": "codes@example.com",
+            "SMTP_HOST": "",
+            "SMTP_FROM": "",
+            "SMTP_USER": "",
+            "SMTP_PASSWORD": "",
+            "SMTP_SSL": False,
+            "SMTP_STARTTLS": False,
+            "SMTP_PORT": 587,
+            "CONTACT_EMAIL": "support@example.com",
+            "PROVIDER": "gemini",
+            "GEMINI_API_KEY": "test-gemini-key",
+            "GEMINI_EXTRA_KEYS": (),
+            "GEMINI_MODEL": "gemini-3.8-flash",
+            "GEMINI_MODEL_FALLBACKS": ("gemini-3.6-flash",),
+            "SOLIZAC_API_URL": "https://api.example.com",
+            "SOLIZAC_API_KEY": "",
+            "OLLAMA_URL": "http://127.0.0.1:11434",
+            "GOOGLE_CLIENT_ID": "",
+            "GOOGLE_CLIENT_SECRET": "",
+            "OPERATOR_TOKEN": "o" * 32,
+        }
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _run(self, env_overrides: dict[str, str] | None = None, **overrides):
+        values = {**self.base, **overrides}
+        env = {
+            "RENDER": "",
+            "RENDER_SERVICE_ID": "",
+            "RENDER_EXTERNAL_URL": "",
+            "SOLIZAC_SMTP_SSL": "0",
+            "SOLIZAC_SMTP_STARTTLS": "1",
+        }
+        if env_overrides:
+            env.update(env_overrides)
+        with (
+            mock.patch.multiple(config, **values),
+            mock.patch.dict(os.environ, env),
+        ):
+            checks = self.preflight.run_checks()
+        by_name = {check.name: check for check in checks}
+        return by_name, self.preflight.summarize(checks)
+
+    def test_ready_configuration_passes_without_printing_secrets(self) -> None:
+        checks, report = self._run()
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["summary"]["failed"], 0)
+        self.assertEqual(report["summary"]["warnings"], 0)
+        self.assertEqual(checks["email_delivery"].status, "pass")
+        self.assertIn("Brevo", checks["email_delivery"].detail)
+        rendered = self.preflight.render_text(list(checks.values()))
+        serialized = json.dumps(report) + rendered
+        self.assertNotIn("test-brevo-key", serialized)
+        self.assertNotIn("test-gemini-key", serialized)
+
+    def test_launch_blockers_fail_preflight(self) -> None:
+        checks, report = self._run(
+            IS_PRODUCTION=False,
+            ENV="development",
+            PUBLIC_URL="http://localhost:8765",
+            COOKIE_SECURE=False,
+            EMAIL_PROVIDER="brevo",
+            BREVO_API_KEY="",
+            PROVIDER="gemini",
+            GEMINI_API_KEY="",
+            GOOGLE_CLIENT_ID="client-only",
+            GOOGLE_CLIENT_SECRET="",
+            CONTACT_EMAIL="",
+            OPERATOR_TOKEN="tiny-op-token",
+        )
+        self.assertFalse(report["ok"])
+        for name in (
+            "environment",
+            "public_url",
+            "session_cookie",
+            "email_delivery",
+            "contact_email",
+            "teacher",
+            "google_signin",
+        ):
+            self.assertEqual(checks[name].status, "fail", name)
+        self.assertEqual(checks["operator_diagnostics"].status, "warn")
+        text = self.preflight.render_text(list(checks.values()))
+        self.assertIn("NOT READY", text)
+        self.assertNotIn("tiny-op-token", json.dumps(report) + text)
+
+    def test_free_preview_on_render_warns_instead_of_blocking(self) -> None:
+        checks, report = self._run(
+            env_overrides={"RENDER": "true"},
+            BACKUP_ENABLED=False,
+            EMAIL_PROVIDER="smtp",
+            BREVO_API_KEY="",
+            EMAIL_FROM="codes@gmail.com",
+            SMTP_HOST="smtp.gmail.com",
+            SMTP_PORT=587,
+            SMTP_STARTTLS=True,
+            PROVIDER="demo",
+            DB_PATH=self.root / "ephemeral" / "solizac.db",
+        )
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["summary"]["failed"], 0)
+        for name in ("persistent_disk", "backups", "email_delivery", "teacher"):
+            self.assertEqual(checks[name].status, "warn", name)
 
 
 if __name__ == "__main__":

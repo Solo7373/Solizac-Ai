@@ -10,6 +10,10 @@ reports/LATEST.md
 # Local launcher state.
 *.pid
 
+# Local environment/secret files. Keep real credentials in the host dashboard.
+.env
+.env.*
+
 # Prototype runtime data (simulated phone, consent ledger, audit trail).
 prototype/data/
 

@@ -24,7 +24,8 @@ you with (“Hi Solomon,”). The first verified sign-in creates the account and
 clean workspace: no Joan demo data, no demo scenarios, no dev login. Google
 sign-in remains available as an optional second method. On a local development
 server, the code is shown on the sign-in card so the flow can be tested before
-SMTP credentials exist; production sends real email and never shows the code.
+email credentials exist; production sends real email through Brevo's HTTPS API
+or SMTP and never shows the code.
 
 Simple greetings and small talk work out of the box in English, Swahili,
 Luganda and French — “hi”, “how are you?”, “thanks”, “tell me a joke”, “who are
@@ -80,7 +81,7 @@ computer's local network address instead of `127.0.0.1` (or set
 
 For local sign-in, the email-code flow works out of the box in development:
 the six-digit code is shown on the sign-in card and printed in the server
-terminal instead of being emailed. No SMTP account is needed for local testing.
+terminal instead of being emailed. No email provider is needed for local testing.
 
 For a one-click local account you can also start with:
 
@@ -121,8 +122,9 @@ ignored when `SOLIZAC_ENV=production`.
   erases chats, attachments, memories, grants and audit history, and revokes
   every sign-in for the account.
 - Production starts clean: `SOLIZAC_ENV=production` forces debug codes off,
-  requires real SMTP delivery, and disables the demo seed, demo scenarios,
-  dev login and the API docs. Existing demo data is local only.
+  requires a configured email transport (Brevo HTTPS API or SMTP), and disables
+  the demo seed, demo scenarios, dev login and the API docs. Existing demo data
+  is local only.
 
 ## Teacher, branding and legal pages
 
@@ -148,10 +150,11 @@ ignored when `SOLIZAC_ENV=production`.
   last error). Without the token the route returns 404, so a browser cannot
   discover it. Never put the operator token in client-side code.
 - **Published legal pages.** `/privacy` and `/terms` are bilingual English/French
-  pages linked from the sign-in card, sidebar and Trust Center. They name Render
-  and Google as subprocessors, explain temporary attachment handling and point to
-  the configured contact. `SOLIZAC_CONTACT_EMAIL` sets that address; if it is
-  unset, the verified `SOLIZAC_SMTP_FROM` mailbox is used.
+  pages linked from the sign-in card, sidebar and Trust Center. They name Render,
+  Google and, where configured, Brevo as subprocessors, explain temporary
+  attachment handling and point to the configured contact.
+  `SOLIZAC_CONTACT_EMAIL` sets that address; if it is unset, the verified
+  `SOLIZAC_EMAIL_FROM` / `SOLIZAC_SMTP_FROM` mailbox is used.
 - **Developer credit.** "Built by Solomon Sserugo · Uganda" appears on the
   sign-in card, in the sidebar and in the Trust Center. The same credit is in
   this README and the launch docs.
@@ -176,18 +179,18 @@ scoped grants:
 
 ## Deploy to Render
 
-The full launch checklist (Git remote, Render disk, SMTP, Gemini billing,
+The full launch checklist (Render service, email delivery, Gemini billing,
 monitoring, backups and the remaining product work) is tracked in
 [`docs/STATUS.md`](../docs/STATUS.md). This section covers the service itself.
 
-Requirements: a Render account, a paid Render web service with a persistent
-disk, and an email account that can send SMTP (for example a Gmail account with
-an app password). The free tier cannot attach a disk, so SQLite would be wiped
-on every deploy or restart. Google Cloud is optional and only needed if you also
-want **Continue with Google**.
+Requirements: a Render account, an email delivery option (Brevo's HTTPS API or
+Gmail SMTP), and a paid Render web service with a persistent disk for durable
+accounts. A free Render preview can run with Brevo, but its disk is ephemeral,
+so accounts and chats reset on restart or redeploy. Google Cloud is optional and
+only needed if you also want **Continue with Google**.
 
-A copy-paste checklist with troubleshooting lives in
-[`docs/DEPLOY_RENDER.md`](../docs/DEPLOY_RENDER.md).
+A copy-paste checklist with troubleshooting and the zero-cost preview path lives
+in [`docs/DEPLOY_RENDER.md`](../docs/DEPLOY_RENDER.md).
 
 1. Push this repository to GitHub.
 2. Create the Render **Blueprint** from `render.yaml`:
@@ -196,11 +199,11 @@ A copy-paste checklist with troubleshooting lives in
    - Health check: `/api/health`
    - Disk: 1 GB mounted at `/var/data`
 
-   Render prompts for the SMTP secret values during Blueprint creation. Enter
-   them then, or add them in **Environment** later; email sign-in shows as
-   unavailable until they are set. Note the final
-   `https://<service>.onrender.com` URL. If `solizac.onrender.com` is already
-   taken, Render assigns a suffix.
+   Render prompts for the email secrets during Blueprint creation. Enter the
+   Brevo values **or** the SMTP values, or add them in **Environment** later;
+   email sign-in shows as unavailable until one transport is configured. Note
+   the final `https://<service>.onrender.com` URL. If `solizac.onrender.com` is
+   already taken, Render assigns a suffix.
 3. These are the environment values the app uses:
 
    | Variable | Value |
@@ -210,13 +213,16 @@ A copy-paste checklist with troubleshooting lives in
    | `SOLIZAC_SEED_DEMO` | `0` |
    | `SOLIZAC_DEMO_MODE` | `0` |
    | `SOLIZAC_DEV_LOGIN` | `0` |
-   | `SOLIZAC_SMTP_HOST` | e.g. `smtp.gmail.com` |
-   | `SOLIZAC_SMTP_PORT` | `587` for STARTTLS, `465` for SSL |
-   | `SOLIZAC_SMTP_STARTTLS` | `1` when the port is `587` |
-   | `SOLIZAC_SMTP_SSL` | `1` when the port is `465` |
-   | `SOLIZAC_SMTP_USER` | the full mailbox address |
-   | `SOLIZAC_SMTP_PASSWORD` | the provider's **app password** |
-   | `SOLIZAC_SMTP_FROM` | sender address, usually the same mailbox |
+   | `SOLIZAC_EMAIL_PROVIDER` | `auto`, `brevo` or `smtp` |
+   | `SOLIZAC_BREVO_API_KEY` | Brevo transactional API key (HTTPS email path) |
+   | `SOLIZAC_EMAIL_FROM` | Verified sender address for Brevo or SMTP |
+   | `SOLIZAC_SMTP_HOST` | e.g. `smtp.gmail.com` (SMTP path only) |
+   | `SOLIZAC_SMTP_PORT` | `587` for STARTTLS, `465` for SSL (SMTP path only) |
+   | `SOLIZAC_SMTP_STARTTLS` | `1` when the port is `587` (SMTP path only) |
+   | `SOLIZAC_SMTP_SSL` | `1` when the port is `465` (SMTP path only) |
+   | `SOLIZAC_SMTP_USER` | the full mailbox address (SMTP path only) |
+   | `SOLIZAC_SMTP_PASSWORD` | the provider's **app password** (SMTP path only) |
+   | `SOLIZAC_SMTP_FROM` | sender address, usually the same mailbox (legacy alias) |
    | `SOLIZAC_GEMINI_API_KEY` | optional; enables free-form chat |
    | `SOLIZAC_PROVIDER` | `gemini` (or `demo`) |
    | `SOLIZAC_BACKUP_ENABLED` | `1` |
@@ -227,32 +233,64 @@ A copy-paste checklist with troubleshooting lives in
    | `GOOGLE_CLIENT_SECRET` | optional; only for Google sign-in |
 
    Render blocks outbound SMTP on port 25 for every plan, and blocks 465/587 on
-   free services. This blueprint uses the paid Starter instance, so 465 and 587
-   work. Never commit the SMTP password or Google secret.
+   free services. The Blueprint uses the paid Starter instance, so SMTP works;
+   on a free preview use Brevo's HTTPS API instead. Never commit the Brevo key,
+   SMTP password or Google secret.
 
    Do not set `SOLIZAC_PUBLIC_URL` on the `onrender.com` URL. Render supplies
    `RENDER_EXTERNAL_URL` and the app uses it for OAuth redirects. Set it to
    `https://your-domain.com` only after the custom domain is attached.
 
-4. Deploy, open the Render URL, enter your email, and use the code that arrives.
+4. Run the read-only preflight with the deployed environment loaded (or from the
+   Render Shell) to catch missing production settings before inviting anyone:
+
+   ```bash
+   python scripts/preflight.py
+   ```
+
+   It prints pass/warn/fail rows, never prints secret values, and exits non-zero
+   when a launch blocker is still present.
+5. Deploy, open the Render URL, enter your email, and use the code that arrives.
    The first screen should be the Solizac sign-in card, followed by the name
    step and a clean “Hi Solomon,” workspace. Returning addresses skip the name
    step.
 
 ### Email delivery
 
-The quickest option is Gmail with 2-Step Verification enabled:
+Two transports are supported. `SOLIZAC_EMAIL_PROVIDER=auto` (the default)
+prefers Brevo when its API key and a sender are present, then SMTP.
+
+**Option A — Brevo HTTPS API (recommended; works on free Render).** Render's
+free web services block outbound SMTP on ports 25, 465 and 587, but HTTPS on
+port 443 works. Brevo's free plan allows 300 emails/day (campaigns and
+transactional combined), requires a verified sender address and adds Brevo
+branding to emails.
+
+1. Create a free Brevo account (no card required). Brevo may review a new
+   account before enabling sending.
+2. Under **Senders, Domains & Dedicated IPs → Senders**, add the address you
+   want to send from and click the verification link Brevo emails you.
+3. Under **SMTP & API → API keys**, create a transactional API key (starts with
+   `xkeysib-`).
+4. Set `SOLIZAC_EMAIL_PROVIDER=brevo` (or leave `auto`),
+   `SOLIZAC_BREVO_API_KEY` to that key, `SOLIZAC_EMAIL_FROM` to the verified
+   sender, and `SOLIZAC_CONTACT_EMAIL` to a monitored mailbox.
+
+**Option B — Gmail SMTP (paid Render instance or self-hosting).** Gmail with
+2-Step Verification enabled:
 
 1. In your Google Account, open **Security → 2-Step Verification → App
    passwords** and create one named `Solizac`.
 2. Use `smtp.gmail.com`, port `587`, STARTTLS on, your full Gmail address as
    `SOLIZAC_SMTP_USER` and the 16-character app password as
    `SOLIZAC_SMTP_PASSWORD`. Do not use your normal account password.
-3. Set `SOLIZAC_SMTP_FROM` to the same Gmail address.
+3. Set `SOLIZAC_EMAIL_FROM` (or `SOLIZAC_SMTP_FROM`) to the same Gmail address.
 
 If delivery fails, the sign-in card says the email could not be sent, and the
-Render logs show the SMTP error. Check the port/TLS pairing first: `465` needs
-`SOLIZAC_SMTP_SSL=1`; `587` needs `SOLIZAC_SMTP_STARTTLS=1`.
+Render logs show the transport error class/reason without secrets. For SMTP,
+check the port/TLS pairing first: `465` needs `SOLIZAC_SMTP_SSL=1`; `587` needs
+`SOLIZAC_SMTP_STARTTLS=1`. For Brevo, confirm the sender is verified, the API key
+is active, and the free daily limit has not been reached.
 
 ### Optional: Google Cloud Console
 
@@ -339,7 +377,7 @@ also recognized directly, and French matching ignores accents so “réponds” 
 | --- | --- |
 | `prototype/app.py` | FastAPI routes, static assets, app factory |
 | `prototype/auth.py` | Email-code accounts, optional Google OAuth/PKCE, hashed cookie sessions, rate limits |
-| `prototype/verification.py` | Email one-time codes, SMTP delivery, hashed codes, resend limits, registration tokens |
+| `prototype/verification.py` | Email one-time codes, Brevo HTTPS / SMTP delivery, hashed codes, resend limits, registration tokens |
 | `prototype/db.py` | SQLite schema and migrations, including per-account scoping |
 | `prototype/config.py` | Environment-driven runtime configuration |
 | `prototype/orchestrator.py` | Plan → consent → execute → compose flow |
@@ -371,15 +409,19 @@ The tests use a temporary database per test. They never touch
 | `SOLIZAC_ENV` | `development` | `production` enables secure hosted defaults: no demo seed, no demo mode, no dev login, no debug codes, secure cookies, docs disabled |
 | `SOLIZAC_PUBLIC_URL` | Render URL or bind address | Public origin used for OAuth redirects and secure-cookie detection |
 | `RENDER_EXTERNAL_URL` | *(set by Render)* | Fallback public origin on Render |
-| `SOLIZAC_SMTP_HOST` | *(unset)* | SMTP server for email codes; unset means email sign-in is disabled |
+| `SOLIZAC_EMAIL_PROVIDER` | `auto` | `auto`, `brevo` or `smtp`; `auto` prefers Brevo when configured, then SMTP |
+| `SOLIZAC_BREVO_API_KEY` | *(unset)* | Brevo transactional API key; HTTPS delivery works on Render free or paid |
+| `SOLIZAC_EMAIL_FROM` | SMTP sender | Shared sender address for Brevo and SMTP verification emails |
+| `SOLIZAC_EMAIL_TIMEOUT` | `20` | Seconds before an email delivery request fails |
+| `SOLIZAC_SMTP_HOST` | *(unset)* | SMTP server for email codes; required for the SMTP transport |
 | `SOLIZAC_SMTP_PORT` | `587` (or `465` with SSL) | SMTP port; Render allows 465/587 on paid instances |
 | `SOLIZAC_SMTP_STARTTLS` | `1` when not SSL | Upgrade the connection with STARTTLS (port 587) |
 | `SOLIZAC_SMTP_SSL` | `0` | Use implicit TLS (port 465); mutually exclusive with STARTTLS |
 | `SOLIZAC_SMTP_USER` | *(unset)* | SMTP login, usually the full mailbox address |
 | `SOLIZAC_SMTP_PASSWORD` | *(unset)* | SMTP app password; never the mailbox password |
-| `SOLIZAC_SMTP_FROM` | SMTP user | Sender address shown in the verification email |
-| `SOLIZAC_SMTP_TIMEOUT` | `20` | Seconds before an SMTP connection fails |
-| `SOLIZAC_CONTACT_EMAIL` | SMTP sender | Public contact on the Privacy and Terms pages and privacy requests |
+| `SOLIZAC_SMTP_FROM` | SMTP user | Legacy alias for the sender address |
+| `SOLIZAC_SMTP_TIMEOUT` | `20` | Legacy alias for `SOLIZAC_EMAIL_TIMEOUT` |
+| `SOLIZAC_CONTACT_EMAIL` | sender address | Public contact on the Privacy and Terms pages and privacy requests |
 | `SOLIZAC_OPERATOR_TOKEN` | *(unset)* | Enables the operator-only `/api/operator/teacher` diagnostics route; unset means 404 |
 | `SOLIZAC_OTP_TTL` | `600` | Verification-code lifetime in seconds |
 | `SOLIZAC_OTP_RESEND` | `45` | Minimum seconds between codes to one address |
@@ -428,9 +470,10 @@ With `SOLIZAC_ENV=production` the app expects to sit behind an HTTPS proxy.
 Render terminates TLS, sets `RENDER_EXTERNAL_URL`, and forwards the public
 origin. Cookies are `Secure`, debug codes and dev login are unavailable, the
 demo reset endpoint returns 404, `/docs` and `/openapi.json` are disabled, and
-email sign-in fails closed unless SMTP is configured. Keep
-`SOLIZAC_SMTP_PASSWORD`, `GOOGLE_CLIENT_SECRET` and `SOLIZAC_GEMINI_API_KEY` in
-Render's environment variables only — never in the repository or chat.
+email sign-in fails closed unless Brevo or SMTP is configured. Keep
+`SOLIZAC_BREVO_API_KEY`, `SOLIZAC_SMTP_PASSWORD`, `GOOGLE_CLIENT_SECRET`,
+`SOLIZAC_OPERATOR_TOKEN` and `SOLIZAC_GEMINI_API_KEY` in Render's environment
+variables only — never in the repository or chat.
 
 `auto` prefers Gemini when a key is configured, then a reachable Ollama model,
 then the demo engine.
@@ -593,10 +636,12 @@ font stack, so the strict `default-src 'self'` policy needs no font exception.
   workspace on the hosted app. Google, when enabled, links to the same account.
   The session list can grow into a workspace switcher later; today the clean
   first account is the intended experience.
-- Email delivery depends on the SMTP provider. Gmail app passwords are the
-  quickest option but have daily sending limits; a transactional email service
-  is better for a public launch. The Google OAuth consent screen is optional and
-  can stay in *Testing* by adding your own account as a test user.
+- Email delivery uses Brevo's HTTPS transactional API (works on Render free or
+  paid; free plan: 300 emails/day with a verified sender and Brevo branding) or
+  an SMTP provider when configured. Gmail SMTP needs a paid Render instance
+  because free services block outbound SMTP ports and has daily sending limits.
+  The Google OAuth consent screen is optional and can stay in *Testing* by
+  adding your own account as a test user.
 - French is a full-stack language: interface copy, intent matching, permission
   reasons, scope labels, replies, dates, TTS and tests all have French variants.
   Swahili is usable for the demo intents; Luganda is a curated beta. Everything

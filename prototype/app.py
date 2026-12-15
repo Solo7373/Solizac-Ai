@@ -231,8 +231,9 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         """Serve the public legal page with a real, configured contact.
 
         The pages ship with placeholders so no invented support address is
-        published. If SMTP is configured, the verified sender mailbox is the
-        default contact; operators can set SOLIZAC_CONTACT_EMAIL explicitly.
+        published. If email delivery is configured, the verified sender mailbox
+        is the default contact; operators can set SOLIZAC_CONTACT_EMAIL
+        explicitly.
         """
         body = (STATIC_DIR / filename).read_text(encoding="utf-8")
         email = config.CONTACT_EMAIL
@@ -361,9 +362,9 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
 
     @app.post("/auth/email/start")
     async def email_start(payload: EmailStartRequest, request: Request):
-        # Fail closed before touching email if SMTP is missing. This is what
-        # prevents a production deploy from silently falling back to dev-style
-        # access.
+        # Fail closed before touching email if no delivery transport is
+        # configured. This is what prevents a production deploy from silently
+        # falling back to dev-style access.
         if not verification.available():
             raise HTTPException(
                 status_code=503,

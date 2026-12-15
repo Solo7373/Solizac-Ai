@@ -231,10 +231,17 @@ OTP_MAX_ATTEMPTS = max(1, int(os.environ.get("SOLIZAC_OTP_ATTEMPTS", "5")))
 # Production always forces this off, even if the variable is set by mistake.
 OTP_DEBUG = _env_flag("SOLIZAC_OTP_DEBUG", "0" if IS_PRODUCTION else "1") and not IS_PRODUCTION
 
-# SMTP delivery. Leave unset to fail closed with "email verification is not
-# configured". On Render, use port 465 with SMTP_SSL=1 or port 587 with
-# SMTP_STARTTLS=1; port 25 is blocked on every plan and free services cannot
-# reach 465/587 at all. The paid Starter plan in render.yaml is required.
+# Email delivery. Two transports are supported and both fail closed when their
+# credentials are missing:
+#   * Brevo transactional email over HTTPS. This works on Render's free web
+#     plan, which blocks outbound SMTP ports 465 and 587. The free plan allows
+#     300 emails/day and requires a verified sender address.
+#   * SMTP (Gmail app password or another provider). On Render this needs a paid
+#     instance, with port 465 (SMTP_SSL=1) or 587 (SMTP_STARTTLS=1). Port 25 is
+#     blocked on every plan.
+# SOLIZAC_EMAIL_PROVIDER is auto (default), brevo or smtp. In auto mode Brevo
+# wins when its API key and a sender address are set, then SMTP.
+EMAIL_PROVIDER = (os.environ.get("SOLIZAC_EMAIL_PROVIDER") or "auto").strip().lower()
 SMTP_HOST = (os.environ.get("SOLIZAC_SMTP_HOST") or "").strip()
 SMTP_SSL = _env_flag("SOLIZAC_SMTP_SSL")
 SMTP_PORT = int(
@@ -247,16 +254,26 @@ SMTP_PASSWORD = os.environ.get("SOLIZAC_SMTP_PASSWORD") or ""
 SMTP_FROM = (
     os.environ.get("SOLIZAC_SMTP_FROM") or SMTP_USER or ""
 ).strip()
+# Shared sender for Brevo and SMTP. SOLIZAC_EMAIL_FROM is preferred; the older
+# SOLIZAC_SMTP_FROM setting keeps working.
+EMAIL_FROM = (os.environ.get("SOLIZAC_EMAIL_FROM") or SMTP_FROM).strip()
 # STARTTLS and implicit TLS are mutually exclusive; never enable both.
 SMTP_STARTTLS = _env_flag(
     "SOLIZAC_SMTP_STARTTLS", "0" if SMTP_SSL else "1"
 ) and not SMTP_SSL
 SMTP_TIMEOUT_SECONDS = float(os.environ.get("SOLIZAC_SMTP_TIMEOUT", "20"))
+EMAIL_TIMEOUT_SECONDS = float(
+    os.environ.get("SOLIZAC_EMAIL_TIMEOUT")
+    or os.environ.get("SOLIZAC_SMTP_TIMEOUT")
+    or "20"
+)
+# Brevo API key (secret). Never commit it; set it in the hosting dashboard.
+BREVO_API_KEY = (os.environ.get("SOLIZAC_BREVO_API_KEY") or "").strip()
 # Public contact for privacy/terms requests. Defaults to the verified sender
 # mailbox so the legal pages never invent an address; set it explicitly when a
 # dedicated support mailbox exists.
 CONTACT_EMAIL = (
-    os.environ.get("SOLIZAC_CONTACT_EMAIL") or SMTP_FROM
+    os.environ.get("SOLIZAC_CONTACT_EMAIL") or EMAIL_FROM
 ).strip()
 
 # Optional operator-only diagnostics. When set, GET /api/operator/teacher

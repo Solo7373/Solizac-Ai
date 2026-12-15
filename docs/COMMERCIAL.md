@@ -107,13 +107,15 @@ The roadmap sketch is in [`API_ROADMAP.md`](API_ROADMAP.md).
 - Error tracking with account identifiers redacted.
 - A support mailbox with a published response target (for example two business
   days).
-- A secret-rotation runbook for the AI key, SMTP password and operator token.
+- A secret-rotation runbook for the AI key, Brevo API key / SMTP password and
+  operator token.
 - An off-instance backup copy and a rehearsed restore.
 
 ## Suggested sequence
 
-1. Finish the launch blockers in [`STATUS.md`](STATUS.md): remote, Render,
-   SMTP, paid AI key, monitor, off-instance backup and legal contact.
+1. Finish the launch blockers in [`STATUS.md`](STATUS.md): Render, Brevo
+   sender/API key (or SMTP on paid hosting), paid AI key, monitor,
+   off-instance backup and legal contact.
 2. Run a private beta with a handful of known businesses on the free tier.
    Measure messages, attachments, failures and support load.
 3. Add the usage ledger and show it in the Trust Center. No billing yet.

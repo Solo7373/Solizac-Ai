@@ -35,12 +35,13 @@ rules to a demo web workspace:
   user, session or grant.
 - Verification codes are stored as HMAC hashes, are single-use and expire after
   ten minutes. The name step uses a separate hashed, single-use token. The
-  address itself is sent to the SMTP provider so the code can be delivered;
-  nothing else from the workspace is included in that message.
+  address itself is sent to the configured email provider (Brevo's HTTPS
+  transactional API or an SMTP provider) together with the code so it can be
+  delivered; nothing else from the workspace is included in that message.
 - Production defaults are fail-closed: `SOLIZAC_ENV=production` disables demo
   seeding, demo scenarios, dev login, debug codes, `/docs` and `/openapi.json`;
-  cookies are `Secure`; email sign-in is unavailable unless SMTP is configured;
-  cross-origin writes are rejected by an origin check.
+  cookies are `Secure`; email sign-in fails closed unless Brevo or SMTP is
+  configured; cross-origin writes are rejected by an origin check.
 - Browser capabilities follow the browser's own permission model as well as
   Solizac's grants. The microphone only works on HTTPS (or localhost). A
   first-visit primer explains why voice needs the mic and lets the user trigger
@@ -95,9 +96,10 @@ rules to a demo web workspace:
   analysis surfaces.
 
 Production hardening still needs a real device bridge (to replace the simulated
-phone), a managed database for horizontal scale, a dependable transactional email
-provider and an off-instance backup copy. Google OAuth verification is only
-needed if Google sign-in is enabled for a fully public launch.
+phone), a managed database for horizontal scale, verified credentials for the
+transactional email provider (Brevo support is implemented) and an off-instance
+backup copy. Google OAuth verification is only needed if Google sign-in is
+enabled for a fully public launch.
 
 ## Subprocessors and disclosure
 
@@ -108,7 +110,7 @@ name the parties that process data on the operator's behalf:
 | --- | --- | --- |
 | Render Services, Inc. | Hosting, HTTPS, persistent disk, backups | Account and workspace data stored by the app |
 | Google LLC (Gemini API) | Hosted AI teacher | Chat text, recent context, saved memories in the prompt, and explicitly consented attachment text or media |
-| Gmail SMTP, or the operator's SMTP provider | Sign-in codes | Email address and one-time code |
+| Brevo (transactional email HTTPS API), or Gmail SMTP / the operator's SMTP provider | Sign-in codes | Email address and one-time code |
 | Google Sign-In (optional) | Optional authentication | Google account identifier, email and name returned by Google |
 | Wikipedia | Public-fact lookup only | The short public question, never account data |
 | Payment processor (future) | Paid plans | Billing data, once paid plans exist |

@@ -61,10 +61,20 @@ services:
       # A paid Gemini tier is still the only way to guarantee 24/7 service.
       - key: SOLIZAC_GEMINI_API_KEYS
         sync: false
-      # Email sign-in (the primary account method). These are prompted for
-      # during the first Blueprint sync. The defaults below are the Gmail
-      # STARTTLS setup; for implicit TLS change the port to 465 and set
-      # SOLIZAC_SMTP_SSL=1 / SOLIZAC_SMTP_STARTTLS=0. Render blocks port 25.
+      # Email sign-in (the primary account method). Choose one transport:
+      #
+      # Brevo HTTPS API (recommended; works on both free and paid instances,
+      # which matters because Render free web services block outbound SMTP on
+      # ports 25/465/587). Free plan: 300 emails/day, verified sender required.
+      - key: SOLIZAC_EMAIL_PROVIDER  # auto, brevo or smtp
+        value: auto
+      - key: SOLIZAC_BREVO_API_KEY
+        sync: false
+      - key: SOLIZAC_EMAIL_FROM     # verified Brevo sender or From address
+        sync: false
+      #
+      # SMTP (Gmail app password or another provider; paid Render instances
+      # can reach 465/587). Leave blank when using Brevo. Never commit these.
       - key: SOLIZAC_SMTP_HOST      # e.g. smtp.gmail.com
         sync: false
       - key: SOLIZAC_SMTP_PORT      # 587 (STARTTLS) or 465 (SSL)
@@ -78,7 +88,8 @@ services:
       - key: SOLIZAC_SMTP_FROM      # sender address, usually the same mailbox
         sync: false
       # Public privacy/support contact shown on /privacy and /terms. Optional:
-      # it defaults to SOLIZAC_SMTP_FROM. Use a monitored mailbox.
+      # it defaults to SOLIZAC_EMAIL_FROM / SOLIZAC_SMTP_FROM. Use a monitored
+      # mailbox.
       - key: SOLIZAC_CONTACT_EMAIL
         sync: false
       # Optional operator-only diagnostics for /api/operator/teacher. Leave

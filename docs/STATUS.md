@@ -30,12 +30,26 @@ still missing, and what is blocked on accounts, credentials or decisions.
   set. `/api/health` returns HTTP 200 with `status: degraded` when the hosted
   teacher is not serving.
 - Bilingual English/French `/privacy` and `/terms` pages naming the real
-  subprocessors (Render, Google Gemini, SMTP/Gmail, Wikipedia for public facts),
-  with a configurable contact address and links from the sign-in card, sidebar
-  and Trust Center.
+  subprocessors (Render, Google Gemini, Brevo or the configured email provider,
+  Wikipedia for public facts), with a configurable contact address and links
+  from the sign-in card, sidebar and Trust Center.
+- Email delivery with two transports: Brevo transactional email over HTTPS
+  (works on Render's free tier, where outbound SMTP ports are blocked; free
+  plan: 300 emails/day with a verified sender) and SMTP with implicit TLS or
+  STARTTLS as fallback. Selection is controlled by
+  `SOLIZAC_EMAIL_PROVIDER=auto|brevo|smtp`; missing credentials still fail
+  closed.
 - Developer credit “Built by Solomon Sserugo · Uganda” on the sign-in card, in
   the sidebar and in the Trust Center.
+- Deployment preflight (`scripts/preflight.py`): read-only, secret-safe checks
+  for production flags, HTTPS origin, secure cookie, SQLite health/writability,
+  disk/backup paths, email transport, teacher credentials, Google pairing and
+  operator-token strength. Exits non-zero on launch blockers.
+- GitHub Actions CI (`/.github/workflows/tests.yml`) running the full web test
+  suite on pushes and pull requests.
 - Automated tests, Render blueprint and deployment/privacy/demo docs.
+- GitHub remote `https://github.com/Solo7373/Solizac-Ai.git` configured and
+  pushed (`master` and `main` at `a260e54`).
 - Account data export and typed-confirmation deletion, including a full
   workspace export and one-transaction erase of account-owned rows.
 - Verified SQLite backups at startup and daily in production, with retention,
@@ -50,33 +64,52 @@ still missing, and what is blocked on accounts, credentials or decisions.
 
 ### P0 - required for the public launch
 
-1. **Git remote.** The project is committed on `master`, but no GitHub
-   repository or remote exists and `gh` is not installed. Render deploys from a
-   remote, so this blocks everything else.
-2. **Render service.** The blueprint in `render.yaml` is ready but has not been
-   applied. Public hosting needs the paid Starter plan and the 1 GB persistent
-   disk at `/var/data`.
-3. **Email delivery.** No SMTP credentials are configured. Gmail app passwords
-   work for a first launch; a transactional provider (Resend, Postmark, SES) is
-   safer for public volume and deliverability.
-4. **Gemini production key and billing.** No key is configured locally. A free
-   key cannot serve 24/7; enable billing, set a budget alert, and add the key in
-   Render only.
-5. **Uptime monitoring.** Add an external monitor that checks the JSON body of
+1. **Render service.** The blueprint in `render.yaml` is ready but has not been
+   applied. For a durable public launch use the paid Starter plan and the 1 GB
+   persistent disk at `/var/data`. For a zero-cost preview, create a free web
+   service without a disk and use Brevo HTTPS email; treat accounts and chats as
+   temporary and sleeping as expected.
+2. **Email delivery.** No Brevo API key or SMTP credentials are configured yet.
+   The code supports both paths. Free-tier launch route: create a Brevo account,
+   verify a sender address, create a transactional API key, and set
+   `SOLIZAC_BREVO_API_KEY`, `SOLIZAC_EMAIL_FROM` and `SOLIZAC_CONTACT_EMAIL`
+   in Render. On a paid Render instance, Gmail SMTP with an app password is the
+   fallback. Brevo free plan allows 300 emails/day (marketing + transactional
+   combined), adds Brevo branding and may require account approval.
+3. **Gemini production key and billing.** No key is configured locally. A free
+   Google AI Studio key can demo the hosted teacher but cannot serve 24/7;
+   enable billing, set a budget alert, and add the key in Render only.
+4. **Uptime monitoring.** Add an external monitor that checks the JSON body of
    `/api/health` for `"status":"degraded"` and alerts. Render's own health check
    only keeps the process alive; it does not tell anyone the teacher stopped
    serving.
-6. **Off-instance backup copy.** The app now snapshots the database to the same
-   Render disk. Copy the newest snapshot to separate storage on a schedule and
-   rehearse a restore; same-disk copies do not survive losing the disk.
-7. **Public contact address.** Set `SOLIZAC_CONTACT_EMAIL` to a monitored
-   mailbox (or confirm the SMTP sender is acceptable) so the Privacy and Terms
-   pages publish a real route for data requests. Set
+5. **Off-instance backup copy.** The app snapshots the database to the same
+   Render disk on paid instances. Copy the newest snapshot to separate storage
+   on a schedule and rehearse a restore; same-disk copies do not survive losing
+   the disk.
+6. **Public contact address.** Set `SOLIZAC_CONTACT_EMAIL` to a monitored
+   mailbox (or confirm the verified sender is acceptable) so the Privacy and
+   Terms pages publish a real route for data requests. Set
    `SOLIZAC_OPERATOR_TOKEN` in Render for private diagnostics, and never in the
    browser.
-8. **Legal review.** The pages are written to match the service, but an
+7. **Legal review.** The pages are written to match the service, but an
    individual operator charging businesses should have the privacy policy and
    terms reviewed for Ugandan data-protection and consumer law before paid use.
+
+### Zero-cost preview path (no upfront payment)
+
+1. Create a free Render web service from this repo without a disk
+   (`SOLIZAC_ENV=production`, `SOLIZAC_PROVIDER=gemini` with a free Google AI
+   Studio key or `demo`).
+2. Configure Brevo HTTPS email (free, verified sender, 300/day) with
+   `SOLIZAC_EMAIL_PROVIDER=brevo`, `SOLIZAC_BREVO_API_KEY`,
+   `SOLIZAC_EMAIL_FROM` and `SOLIZAC_CONTACT_EMAIL`.
+3. Deploy, open the `onrender.com` URL, and run `python scripts/preflight.py`
+   from the Render Shell. Warnings about no persistent disk, backups off, and
+   free-tier tradeoffs are expected; FAIL rows are not.
+4. Use the preview to validate onboarding, chat and email delivery. Move to the
+   paid Starter blueprint before inviting real users or storing real work, since
+   free instances sleep and lose all data on restart/redeploy.
 
 ### P1 - reliability, security and scale
 
@@ -85,11 +118,12 @@ still missing, and what is blocked on accounts, credentials or decisions.
 - Add error tracking and alerting (for example Sentry or Render log alerts).
 - Run a load/soak test against the deployed instance, including attachment and
   voice paths.
-- Replace the Gmail app password with a transactional email provider.
+- Move Brevo from the free branded plan to a paid plan or a custom-domain
+  sender before relying on it for public sign-up volume.
 - Complete Google OAuth verification only if Google sign-in is enabled for the
   public.
-- Write a secret-rotation runbook and rehearse rotating the Gemini and SMTP
-  credentials.
+- Write a secret-rotation runbook and rehearse rotating the Gemini, Brevo/SMTP
+  and operator-token credentials.
 - Commercial readiness before charging businesses: pick a payment processor,
   define plan limits and usage metering, add tenant/workspace isolation for
   business accounts, and publish a data-processing addendum. The plan and open
@@ -116,13 +150,13 @@ still missing, and what is blocked on accounts, credentials or decisions.
 
 | Item | Needed |
 | --- | --- |
-| GitHub remote | Repository URL, or install `gh` and authenticate |
-| Render | Create the Blueprint and approve the paid disk |
-| Email | SMTP host, port, mailbox and app password (or a transactional provider key) |
-| Gemini | Paid-tier project, API key and budget alert |
+| Render | Create the Blueprint (paid Starter + disk) or a free preview web service |
+| Email | Brevo API key + verified sender (free path), or SMTP host/port/mailbox/app password on paid Render |
+| Gemini | Paid-tier project, API key and budget alert (free key works for a demo only) |
 | Monitoring | Uptime monitor endpoint and alert recipient |
 | Domain | Optional custom domain and DNS access |
 | Legal contact | Monitored support/privacy mailbox for `SOLIZAC_CONTACT_EMAIL` |
+| Operator token | Long random `SOLIZAC_OPERATOR_TOKEN` if `/api/operator/teacher` is wanted |
 | Paid use | Pricing, billing provider and business-terms decision |
 
 ## Gemini 24/7 in one paragraph
