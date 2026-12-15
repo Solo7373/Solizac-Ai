@@ -10,6 +10,7 @@ Run with:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import importlib.util
 import io
 import json
@@ -2622,6 +2623,149 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(report["summary"]["failed"], 0)
         for name in ("persistent_disk", "backups", "email_delivery", "teacher"):
             self.assertEqual(checks[name].status, "warn", name)
+
+
+def _load_health_module():
+    name = "solizac_check_health"
+    if name in sys.modules:
+        return sys.modules[name]
+    path = Path(__file__).resolve().parents[2] / "scripts" / "check_health.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+class HealthCheckTests(unittest.TestCase):
+    """The external health script catches degraded JSON, not just HTTP 200."""
+
+    def setUp(self) -> None:
+        self.health = _load_health_module()
+        self.healthy_payload = {
+            "status": "ok",
+            "teacher": {
+                "status": "teacher",
+                "online": True,
+                "cloud": True,
+                "fallback": False,
+                "multi_model": True,
+            },
+            "auth": {"email_code": True, "google": False},
+        }
+
+    def test_health_url_normalizes_and_rejects_invalid_schemes(self) -> None:
+        self.assertEqual(
+            self.health.health_url("https://solizac.example.com/"),
+            "https://solizac.example.com/api/health",
+        )
+        self.assertEqual(
+            self.health.health_url("https://solizac.example.com/api/health"),
+            "https://solizac.example.com/api/health",
+        )
+        for bad in ("solizac.example.com", "ftp://solizac.example.com", ""):
+            with self.assertRaises(ValueError):
+                self.health.health_url(bad)
+
+    def test_evaluation_requires_ok_status_and_optional_configuration(self) -> None:
+        healthy, detail = self.health.evaluate_payload(self.healthy_payload)
+        self.assertTrue(healthy)
+        self.assertIn("healthy", detail)
+
+        healthy, _ = self.health.evaluate_payload(
+            self.healthy_payload, require_email=True, require_teacher=True
+        )
+        self.assertTrue(healthy)
+
+        degraded = {
+            "status": "degraded",
+            "teacher": {
+                "status": "degraded",
+                "online": False,
+                "cloud": True,
+                "fallback": True,
+            },
+            "auth": {"email_code": True},
+        }
+        healthy, detail = self.health.evaluate_payload(degraded)
+        self.assertFalse(healthy)
+        self.assertIn("unhealthy", detail)
+        self.assertIn("degraded", detail)
+
+        demo = {
+            "status": "ok",
+            "teacher": {
+                "status": "demo",
+                "online": False,
+                "cloud": False,
+                "fallback": False,
+            },
+            "auth": {"email_code": False},
+        }
+        healthy, _ = self.health.evaluate_payload(demo)
+        self.assertTrue(healthy)
+        healthy, detail = self.health.evaluate_payload(demo, require_teacher=True)
+        self.assertFalse(healthy)
+        self.assertIn("hosted teacher", detail)
+        healthy, detail = self.health.evaluate_payload(demo, require_email=True)
+        self.assertFalse(healthy)
+        self.assertIn("email sign-in", detail)
+        healthy, _ = self.health.evaluate_payload(["not", "an", "object"])
+        self.assertFalse(healthy)
+
+    def test_cli_exit_codes_and_json_output(self) -> None:
+        stdout = io.StringIO()
+        with (
+            mock.patch.object(
+                self.health, "fetch_health", return_value=self.healthy_payload
+            ),
+            contextlib.redirect_stdout(stdout),
+        ):
+            code = self.health.main(["https://solizac.example.com"])
+        self.assertEqual(code, 0)
+        self.assertIn("OK:", stdout.getvalue())
+
+        stdout = io.StringIO()
+        with (
+            mock.patch.object(
+                self.health, "fetch_health", return_value=self.healthy_payload
+            ),
+            contextlib.redirect_stdout(stdout),
+        ):
+            code = self.health.main(
+                ["https://solizac.example.com", "--require-email", "--json"]
+            )
+        self.assertEqual(code, 0)
+        report = json.loads(stdout.getvalue())
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["auth"]["email_code"], True)
+        self.assertEqual(report["teacher"]["status"], "teacher")
+
+        degraded = {**self.healthy_payload, "status": "degraded"}
+        stdout = io.StringIO()
+        with (
+            mock.patch.object(self.health, "fetch_health", return_value=degraded),
+            contextlib.redirect_stdout(stdout),
+        ):
+            code = self.health.main(["https://solizac.example.com"])
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL:", stdout.getvalue())
+
+        stderr = io.StringIO()
+        with (
+            mock.patch.object(self.health, "fetch_health", side_effect=OSError("down")),
+            contextlib.redirect_stderr(stderr),
+        ):
+            code = self.health.main(["https://solizac.example.com"])
+        self.assertEqual(code, 2)
+        self.assertIn("could not reach", stderr.getvalue())
+
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            code = self.health.main(["not-a-url"])
+        self.assertEqual(code, 2)
+        self.assertIn("Config error", stderr.getvalue())
 
 
 if __name__ == "__main__":

@@ -102,7 +102,8 @@ The roadmap sketch is in [`API_ROADMAP.md`](API_ROADMAP.md).
 
 ### 6. Operations
 
-- Uptime monitor on `/api/health` that alerts on `status: degraded`.
+- Uptime monitor on `/api/health` that alerts on `status: degraded` (setup and
+  `scripts/check_health.py` are in [`OPERATIONS.md`](OPERATIONS.md)).
 - Budget alerts on the AI provider and Render.
 - Error tracking with account identifiers redacted.
 - A support mailbox with a published response target (for example two business

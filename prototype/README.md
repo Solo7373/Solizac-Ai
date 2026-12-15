@@ -190,7 +190,9 @@ so accounts and chats reset on restart or redeploy. Google Cloud is optional and
 only needed if you also want **Continue with Google**.
 
 A copy-paste checklist with troubleshooting and the zero-cost preview path lives
-in [`docs/DEPLOY_RENDER.md`](../docs/DEPLOY_RENDER.md).
+in [`docs/DEPLOY_RENDER.md`](../docs/DEPLOY_RENDER.md). Day-2 monitoring,
+incident triage, secret rotation and restore drills are in
+[`docs/OPERATIONS.md`](../docs/OPERATIONS.md).
 
 1. Push this repository to GitHub.
 2. Create the Render **Blueprint** from `render.yaml`:

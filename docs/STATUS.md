@@ -45,11 +45,18 @@ still missing, and what is blocked on accounts, credentials or decisions.
   for production flags, HTTPS origin, secure cookie, SQLite health/writability,
   disk/backup paths, email transport, teacher credentials, Google pairing and
   operator-token strength. Exits non-zero on launch blockers.
+- Health monitor helper (`scripts/check_health.py`): checks the public
+  `/api/health` JSON for `status: ok` (HTTP stays 200 when degraded), with
+  optional `--require-email` / `--require-teacher` checks, `--json` output and
+  exit codes for cron or external monitors.
+- Operations runbook (`docs/OPERATIONS.md`): monitoring/alert setup, incident
+  triage, secret rotation for Gemini/Brevo/SMTP/Google/operator credentials,
+  backup/restore drills and deploy/upgrade checklists.
 - GitHub Actions CI (`/.github/workflows/tests.yml`) running the full web test
   suite on pushes and pull requests.
 - Automated tests, Render blueprint and deployment/privacy/demo docs.
 - GitHub remote `https://github.com/Solo7373/Solizac-Ai.git` configured and
-  pushed (`master` and `main` at `a260e54`).
+  pushed to both `master` and `main`.
 - Account data export and typed-confirmation deletion, including a full
   workspace export and one-transaction erase of account-owned rows.
 - Verified SQLite backups at startup and daily in production, with retention,
@@ -80,9 +87,10 @@ still missing, and what is blocked on accounts, credentials or decisions.
    Google AI Studio key can demo the hosted teacher but cannot serve 24/7;
    enable billing, set a budget alert, and add the key in Render only.
 4. **Uptime monitoring.** Add an external monitor that checks the JSON body of
-   `/api/health` for `"status":"degraded"` and alerts. Render's own health check
-   only keeps the process alive; it does not tell anyone the teacher stopped
-   serving.
+   `/api/health` for `"status":"degraded"` and alerts (or run
+   `scripts/check_health.py` on a schedule). The script and alert recipe are
+   ready in `docs/OPERATIONS.md`; Render's own health check only keeps the
+   process alive and does not tell anyone the teacher stopped serving.
 5. **Off-instance backup copy.** The app snapshots the database to the same
    Render disk on paid instances. Copy the newest snapshot to separate storage
    on a schedule and rehearse a restore; same-disk copies do not survive losing
@@ -122,8 +130,8 @@ still missing, and what is blocked on accounts, credentials or decisions.
   sender before relying on it for public sign-up volume.
 - Complete Google OAuth verification only if Google sign-in is enabled for the
   public.
-- Write a secret-rotation runbook and rehearse rotating the Gemini, Brevo/SMTP
-  and operator-token credentials.
+- Rehearse the secret-rotation procedures in `docs/OPERATIONS.md` at least once
+  before public launch (the runbook is written).
 - Commercial readiness before charging businesses: pick a payment processor,
   define plan limits and usage metering, add tenant/workspace isolation for
   business accounts, and publish a data-processing addendum. The plan and open

@@ -24,5 +24,7 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: python -m unittest discover -s prototype/tests
-      - name: Smoke-check deployment preflight
-        run: python scripts/preflight.py --help
+      - name: Smoke-check deployment and health scripts
+        run: |
+          python scripts/preflight.py --help
+          python scripts/check_health.py --help

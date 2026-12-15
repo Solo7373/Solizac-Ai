@@ -230,6 +230,10 @@ never sends email or AI requests, never writes to the database and never prints
 secret values. Exit code `0` means no blocking failures; warnings highlight
 free-preview tradeoffs or optional hardening.
 
+For ongoing monitoring, incident triage, secret rotation and backup/restore
+drills, use [`OPERATIONS.md`](OPERATIONS.md) and
+`scripts/check_health.py`.
+
 ## 5. Verify after deploy
 
 1. Open `https://<service>.onrender.com`.
