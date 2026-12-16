@@ -1622,9 +1622,11 @@ class ApiTests(unittest.TestCase):
             ), mock.patch.object(config, "GEMINI_EXTRA_KEYS", ()):
                 with TestClient(create_app(self.db_path)) as client:
                     health = client.get("/api/health").json()
+                    readiness = client.get("/api/ready")
         finally:
             llm._cache = None
         self.assertEqual(health["status"], "degraded")
+        self.assertFalse(health["ready"])
         self.assertEqual(health["teacher"]["status"], "degraded")
         self.assertEqual(health["teacher"]["label"], "Demo engine")
         self.assertTrue(health["teacher"]["fallback"])
@@ -1632,6 +1634,22 @@ class ApiTests(unittest.TestCase):
         self.assertNotIn("provider", health)
         self.assertNotIn("gemini", json.dumps(health).lower())
         self.assertNotIn("google", json.dumps(health["teacher"]).lower())
+        # Liveness stays 200; readiness is the status-only signal for monitors.
+        self.assertEqual(readiness.status_code, 503)
+        self.assertFalse(readiness.json()["ready"])
+        self.assertEqual(readiness.json()["status"], "degraded")
+
+    def test_readiness_endpoint_is_200_for_intentional_demo(self) -> None:
+        llm._cache = None
+        try:
+            with mock.patch.object(config, "PROVIDER", "demo"):
+                with TestClient(create_app(self.db_path)) as client:
+                    readiness = client.get("/api/ready")
+        finally:
+            llm._cache = None
+        self.assertEqual(readiness.status_code, 200)
+        self.assertTrue(readiness.json()["ready"])
+        self.assertEqual(readiness.json()["teacher"]["status"], "demo")
 
     def test_legal_pages_credit_and_operator_diagnostics(self) -> None:
         llm._cache = None

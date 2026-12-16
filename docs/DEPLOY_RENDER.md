@@ -214,10 +214,14 @@ cold-starts it.
 
 A free Gemini key cannot keep a public workspace online 24/7: quotas are small
 and shared by every key in the same Google project. Enable billing, set a budget
-alert, use a stable model id, and add an external monitor on `/api/health`.
-`status: degraded` means the hosted teacher is not serving and replies are coming
-from the local composer. The browser only ever sees **Solizac Teacher**; vendor,
-model and key details stay server-side. See **Keeping Gemini online** in
+alert, use a stable model id, and add an external monitor on `/api/health` (or
+`/api/ready` if it can only inspect the HTTP status). `/api/health` stays HTTP
+200 while the process is alive; `status: degraded` in its body means the hosted
+teacher is not serving and replies are coming from the local composer.
+`/api/ready` returns 503 for that same condition, but keep Render's own health
+check on `/api/health` so an upstream outage does not restart the service.
+The browser only ever sees **Solizac Teacher**; vendor, model and key details
+stay server-side. See **Keeping Gemini online** in
 `prototype/README.md` for the model-chain and key-rotation details, and
 **Teacher, branding and legal pages** for the operator diagnostics route.
 

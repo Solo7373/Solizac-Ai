@@ -28,7 +28,13 @@ variables (or a password manager) only.
   while the process is up. Inspect the JSON body: `"status": "ok"` is healthy;
   `"status": "degraded"` means a hosted teacher was configured but is not
   serving (or every key is cooling down) and replies may come from the local
-  composer. Vendor, model ids and key health are not exposed.
+  composer. The top-level `ready` field mirrors the same decision. Vendor,
+  model ids and key health are not exposed.
+- **Readiness endpoint:** `GET /api/ready` is the status-only monitor: it
+  returns HTTP 200 when the configured service is ready, and HTTP 503 when a
+  hosted teacher has fallen back to the demo engine. Keep Render's own health
+  check on `/api/health`; pointing Render at `/api/ready` would restart a
+  healthy process in a loop during an upstream provider outage.
 - **Operator diagnostics:** `GET /api/operator/teacher` returns 404 unless
   `SOLIZAC_OPERATOR_TOKEN` is set and the request sends
   `X-Solizac-Operator: <token>`. Use it only from a trusted shell; never embed
@@ -48,12 +54,19 @@ at:
 https://<service>.onrender.com/api/health
 ```
 
+If the monitor can only check the HTTP status code, point it at:
+
+```text
+https://<service>.onrender.com/api/ready
+```
+
 Configure two alerts:
 
 1. **Availability:** alert when the request fails, times out, or returns
    non-200.
-2. **Degraded teacher:** alert when the HTTP 200 body contains
-   `"status": "degraded"` (or does not contain `"status": "ok"`).
+2. **Degraded teacher:** on `/api/health`, alert when the HTTP 200 body
+   contains `"status": "degraded"` (or does not contain `"status": "ok"`);
+   `/api/ready` returns 503 for the same condition.
 
 A periodic monitor also reduces Render free-tier sleep, but it does not make
 free storage durable. Set the monitor timeout high enough for free-tier cold

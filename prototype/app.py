@@ -128,6 +128,44 @@ async def _read_limited_body(request: Request, limit: int) -> bytes:
     return b"".join(chunks)
 
 
+def _health_payload(backend: Any) -> dict[str, Any]:
+    """Build the public health view without exposing vendor or key details."""
+    active = public_describe(backend)
+    # A demo/Ollama workspace is healthy by design. A hosted teacher is
+    # degraded when configuration silently falls back to demo or every key
+    # is cooling down after rate-limit/auth failures.
+    requested = getattr(backend, "requested", config.PROVIDER)
+    hosted = requested in {"gemini", "solizac"} or active["cloud"]
+    fallback = bool(getattr(backend, "fallback", False))
+    healthy = (not hosted) or (not fallback and active["online"])
+    teacher_status = (
+        "degraded"
+        if not healthy
+        else ("demo" if active["kind"] == "demo" else active["kind"])
+    )
+    return {
+        "status": "ok" if healthy else "degraded",
+        "ready": healthy,
+        "app": config.APP_NAME,
+        "version": config.VERSION,
+        "teacher": {
+            "label": active["label"],
+            "status": teacher_status,
+            "online": active["online"],
+            "cloud": active["cloud"],
+            "fallback": fallback,
+            "multi_model": active["multi_model"],
+        },
+        "auth": {
+            "google": auth.google_configured(),
+            "email_code": verification.available(),
+            "dev_login": auth.dev_login_enabled(),
+            "demo_access": auth.demo_access_enabled(),
+        },
+        "privacy": "local data; hosted Solizac services only when selected",
+    }
+
+
 def _session_id(
     user: dict[str, Any],
     session_id: str | None = None,
@@ -291,41 +329,29 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
 
     @app.get("/api/health")
     async def health():
+        # Liveness: HTTP 200 means the process is serving. The body carries the
+        # truthful ``status``/``ready`` values. Do not turn this into a 503 for
+        # a teacher outage: Render would restart a healthy process in a loop
+        # while the upstream provider is rate-limited or misconfigured.
         backend = await get_backend()
-        active = public_describe(backend)
-        # A demo/Ollama workspace is healthy by design. A hosted teacher is
-        # degraded when configuration silently falls back to demo or every key
-        # is cooling down after rate-limit/auth failures. The public payload
-        # deliberately hides the upstream vendor, model id and key health.
-        requested = getattr(backend, "requested", config.PROVIDER)
-        hosted = requested in {"gemini", "solizac"} or active["cloud"]
-        fallback = bool(getattr(backend, "fallback", False))
-        healthy = (not hosted) or (not fallback and active["online"])
-        teacher_status = (
-            "degraded"
-            if not healthy
-            else ("demo" if active["kind"] == "demo" else active["kind"])
+        return _health_payload(backend)
+
+    @app.get("/api/ready")
+    async def ready():
+        # Readiness for status-only monitors. Unlike liveness, this returns
+        # HTTP 503 when a configured hosted teacher has fallen back to the demo
+        # engine, so a plain 200-vs-non-200 check can catch degradation.
+        backend = await get_backend()
+        payload = _health_payload(backend)
+        return JSONResponse(
+            content={
+                "ready": payload["ready"],
+                "status": payload["status"],
+                "teacher": payload["teacher"],
+            },
+            status_code=200 if payload["ready"] else 503,
+            headers={"Cache-Control": "no-store"},
         )
-        return {
-            "status": "ok" if healthy else "degraded",
-            "app": config.APP_NAME,
-            "version": config.VERSION,
-            "teacher": {
-                "label": active["label"],
-                "status": teacher_status,
-                "online": active["online"],
-                "cloud": active["cloud"],
-                "fallback": fallback,
-                "multi_model": active["multi_model"],
-            },
-            "auth": {
-                "google": auth.google_configured(),
-                "email_code": verification.available(),
-                "dev_login": auth.dev_login_enabled(),
-                "demo_access": auth.demo_access_enabled(),
-            },
-            "privacy": "local data; hosted Solizac services only when selected",
-        }
 
     # ---------------------------------------------------------------- auth
     #
