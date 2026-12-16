@@ -21,8 +21,10 @@ front; if the model is unavailable the demo composer takes over.
 
 1. Close memory-heavy apps. The demo needs very little RAM, but a clean laptop
    looks and feels better.
-2. Double-click `run_solizac.cmd` from the repository root. It opens
-   <http://127.0.0.1:8765> in the browser. The site is responsive: the same URL
+2. Double-click `run_solizac.cmd` from the repository root. For the no-sign-in
+   guest flow, double-click `run_solizac_demo.cmd` instead and click **Try the
+   demo — no sign-in**. Both open <http://127.0.0.1:8765> in the browser. The
+   site is responsive: the same URL
    works in a phone browser and a computer browser (on a phone, use the
    computer's LAN address). There is no phone-frame mockup.
    For a local sign-in, use the email code shown on the card (development shows

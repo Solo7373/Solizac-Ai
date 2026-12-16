@@ -32,6 +32,10 @@ still ask for scoped consent.
 run_solizac.cmd
 ```
 
+For the **free guest demo** (no email, AI key or payment), run
+`run_solizac_demo.cmd` instead and click **Try the demo — no sign-in** after the
+browser opens.
+
 Then open <http://127.0.0.1:8765>. It is a browser-based website; the desktop
 view adds a trust sidebar, and smaller screens move that sidebar behind a menu
 button that opens it as a drawer. No app install is needed. The demo engine
