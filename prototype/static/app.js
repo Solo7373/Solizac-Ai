@@ -20,6 +20,8 @@ const state = {
   attachmentMeta: null,
   persona: null,
   user: null,
+  guestName: localStorage.getItem("solizac.guestName") || "",
+  guestNameSkipped: localStorage.getItem("solizac.guestNameSkipped") === "1",
   authStatus: null,
   pendingEmail: null,
   registrationToken: null,
@@ -333,6 +335,28 @@ const UI_TEXT = {
 
   "welcome.eyebrow": { en: "Local-first · permissioned", fr: "Local d'abord · avec permissions" },
   "welcome.hi": { en: "Hi {name},", fr: "Bonjour {name}," },
+  "welcome.ask": {
+    en: "How can I help you today?",
+    fr: "Comment puis-je vous aider aujourd'hui ?",
+  },
+  "guest.hello": { en: "Hi, I'm Solizac.", fr: "Bonjour, je suis Solizac." },
+  "guest.askName": {
+    en: "How should I call you?",
+    fr: "Comment dois-je vous appeler ?",
+  },
+  "guest.nameLabel": { en: "Your name or nickname", fr: "Votre nom ou surnom" },
+  "guest.namePlaceholder": { en: "e.g. Solomon", fr: "ex. Solomon" },
+  "guest.continue": { en: "Continue", fr: "Continuer" },
+  "guest.skip": { en: "Skip for now", fr: "Passer pour l'instant" },
+  "guest.localNote": {
+    en: "Saved only in this browser. No account needed.",
+    fr: "Enregistré uniquement dans ce navigateur. Aucun compte requis.",
+  },
+  "guest.change": {
+    en: "Change what I call you",
+    fr: "Modifier le nom utilisé",
+  },
+  "guest.addName": { en: "Tell me your name", fr: "Dites-moi votre nom" },
   "welcome.introDemo": {
     en: "I can check messages, draft replies, set reminders, add notes, start a voice call, prepare a message draft — or look up simple public facts like “who is the president of Uganda?”. I look those up directly; I just never touch your real private stuff without asking.",
     fr: "Je peux consulter des messages, rédiger des réponses, créer des rappels, ajouter des notes, lancer un appel vocal, préparer un brouillon de message — ou chercher des faits publics simples comme « qui est le président de l'Ouganda ? ». Je les cherche directement, mais je ne touche jamais à vos données privées sans demander.",
@@ -632,6 +656,79 @@ function esc(value) {
     '"': "&quot;",
     "'": "&#39;",
   }[char]));
+}
+
+function cleanGuestName(value) {
+  return String(value ?? "")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 40);
+}
+
+function guestFirstName() {
+  return cleanGuestName(state.guestName).split(" ")[0] || "";
+}
+
+function applyGuestName() {
+  if (!state.auth?.guest) return;
+  const name = cleanGuestName(state.guestName);
+  // Until the visitor chooses a name, keep the neutral "Guest" identity the
+  // server issued so the account sheet never renders an empty name.
+  if (!name) return;
+  const first = name.split(" ")[0] || "";
+  state.user = {
+    ...(state.user || {}),
+    name,
+    first_name: first,
+    guest: true,
+  };
+  if (state.persona) {
+    state.persona = {
+      ...state.persona,
+      name,
+      short_name: first,
+    };
+  }
+}
+
+function updatePersonaLabel() {
+  if (!personaLabel) return;
+  personaLabel.textContent =
+    state.user?.name?.split(" ")[0] ||
+    state.user?.first_name ||
+    state.persona?.short_name ||
+    state.persona?.name ||
+    "You";
+}
+
+function saveGuestName(value) {
+  const name = cleanGuestName(value);
+  if (!name) {
+    $("#guestNameInput")?.focus();
+    return;
+  }
+  state.guestName = name;
+  state.guestNameSkipped = false;
+  localStorage.setItem("solizac.guestName", name);
+  localStorage.removeItem("solizac.guestNameSkipped");
+  applyGuestName();
+  updatePersonaLabel();
+  renderChat();
+  input?.focus();
+}
+
+function skipGuestName() {
+  state.guestNameSkipped = true;
+  localStorage.setItem("solizac.guestNameSkipped", "1");
+  renderChat();
+  input?.focus();
+}
+
+function editGuestName() {
+  state.guestNameSkipped = false;
+  renderChat();
+  requestAnimationFrame(() => $("#guestNameInput")?.focus());
 }
 
 function icon(name, className = "icon") {
@@ -1048,13 +1145,40 @@ function permissionPrimerHtml() {  if (!state.user) return "";
     </section>`;
 }
 
+function guestWelcomeHtml() {
+  return `
+    <div class="welcome welcome-guest">
+      <p class="welcome-eyebrow">${t("welcome.eyebrow")}</p>
+      <h1>${t("guest.hello")}</h1>
+      <p class="welcome-ask">${t("guest.askName")}</p>
+      <form class="guest-name-form" id="guestNameForm" autocomplete="off">
+        <label class="guest-name-label" for="guestNameInput">${t("guest.nameLabel")}</label>
+        <div class="guest-name-row">
+          <input class="guest-name-input" id="guestNameInput" name="guestName" type="text" maxlength="40" autocomplete="nickname" value="${esc(cleanGuestName(state.guestName))}" placeholder="${esc(t("guest.namePlaceholder"))}" />
+          <button class="guest-name-submit" type="submit">${t("guest.continue")}</button>
+        </div>
+      </form>
+      <button class="guest-name-skip" type="button" data-guest-skip>${t("guest.skip")}</button>
+      <p class="guest-name-note">${t("guest.localNote")}</p>
+    </div>
+    ${permissionPrimerHtml()}`;
+}
+
 function welcomeHtml() {
-  const name =
-    state.user?.first_name ||
-    state.user?.name?.split(" ")[0] ||
-    state.persona?.short_name ||
-    state.persona?.name?.split(" ")[0] ||
-    t("welcome.there");
+  const isGuest = !!state.auth?.guest;
+  const chosenGuestName = isGuest ? guestFirstName() : "";
+  if (isGuest && !chosenGuestName && !state.guestNameSkipped) {
+    return guestWelcomeHtml();
+  }
+  const name = isGuest
+    ? (chosenGuestName || t("welcome.there"))
+    : (
+      state.user?.first_name ||
+      state.user?.name?.split(" ")[0] ||
+      state.persona?.short_name ||
+      state.persona?.name?.split(" ")[0] ||
+      t("welcome.there")
+    );
   const kind = state.backend?.kind;
   const engineNote = kind === "local"
     ? `<span class="welcome-note">${icon("check")} ${t("welcome.ollama")}</span>`
@@ -1066,12 +1190,20 @@ function welcomeHtml() {
           ? `<span class="welcome-note">${icon("spark")} ${t("welcome.demo")}</span>`
           : `<span class="welcome-note">${icon("spark")} ${t("welcome.limited")}</span>`;
   const intro = state.auth?.demo_mode ? t("welcome.introDemo") : t("welcome.intro");
+  const ask = `<p class="welcome-ask">${t("welcome.ask")}</p>`;
+  const guestNameAction = isGuest
+    ? `<button class="guest-name-change" type="button" data-guest-name>${
+        chosenGuestName ? t("guest.change") : t("guest.addName")
+      }</button>`
+    : "";
   return `
     <div class="welcome">
       <p class="welcome-eyebrow">${t("welcome.eyebrow")}</p>
       <h1>${t("welcome.hi", { name: esc(name) })}</h1>
+      ${ask}
       <p>${intro}</p>
       ${engineNote}
+      ${guestNameAction}
     </div>
     ${permissionPrimerHtml()}`;
 }
@@ -1945,14 +2077,11 @@ function applyBootstrap(data) {
   state.persona = data.persona || null;
   state.user = data.user || null;
   state.auth = data.auth || null;
+  applyGuestName();
   state.grants = data.grants || [];
   clearAttachmentUI();
 
-  personaLabel.textContent =
-    state.user?.name?.split(" ")[0] ||
-    state.persona?.short_name ||
-    state.persona?.name ||
-    "You";
+  updatePersonaLabel();
   updateLanguageUi();
   updateEngine();
   renderScenarios();
@@ -2977,7 +3106,23 @@ function bindEvents() {
     });
   }
 
+  chat.addEventListener("submit", (event) => {
+    if (event.target.id !== "guestNameForm") return;
+    event.preventDefault();
+    saveGuestName(event.target.querySelector("#guestNameInput")?.value || "");
+  });
+
   chat.addEventListener("click", (event) => {
+    const guestSkip = event.target.closest("[data-guest-skip]");
+    if (guestSkip) {
+      skipGuestName();
+      return;
+    }
+    const guestEdit = event.target.closest("[data-guest-name]");
+    if (guestEdit) {
+      editGuestName();
+      return;
+    }
     const micPermit = event.target.closest("[data-mic-permit]");
     if (micPermit) {
       requestMicrophonePermission();
@@ -3144,6 +3289,8 @@ function bindEvents() {
         await api("/api/demo/reset", { method: "POST" });
         localStorage.removeItem("solizac.session");
         localStorage.removeItem("solizac.lang");
+        localStorage.removeItem("solizac.guestName");
+        localStorage.removeItem("solizac.guestNameSkipped");
         window.location.reload();
       } catch (error) {
         toast(error.message);

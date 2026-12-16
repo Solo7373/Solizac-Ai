@@ -1743,6 +1743,14 @@ class ApiTests(unittest.TestCase):
             script = client.get("/static/app.js")
             self.assertEqual(script.status_code, 200)
             self.assertIn("sendMessage", script.text)
+            # Guest onboarding keeps a chosen display name in this browser,
+            # not in the account database.
+            self.assertIn("guestNameForm", script.text)
+            self.assertIn("solizac.guestName", script.text)
+            self.assertIn("Hi, I'm Solizac.", script.text)
+            self.assertIn("How should I call you?", script.text)
+            self.assertIn("How can I help you today?", script.text)
+            self.assertIn("Bonjour, je suis Solizac.", script.text)
 
             # Reopening the same session restores the transcript.
             again = client.get(
