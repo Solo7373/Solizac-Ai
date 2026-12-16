@@ -210,6 +210,13 @@ SEED_DEMO = os.environ.get(
 DEMO_MODE = os.environ.get(
     "SOLIZAC_DEMO_MODE", "0" if IS_PRODUCTION else "1"
 ).strip().lower() not in {"0", "false", "off", "no"}
+# Preview-only guest access. When explicitly enabled together with
+# SOLIZAC_PROVIDER=demo, visitors can open a disposable demo workspace without
+# an email code. Real accounts still require a verified email, and the flag is
+# ignored for hosted teachers so it can never open anonymous Gemini usage.
+DEMO_ACCESS = os.environ.get(
+    "SOLIZAC_DEMO_ACCESS", "0"
+).strip().lower() in {"1", "true", "on", "yes"}
 
 # --- Email verification -------------------------------------------------
 # Accounts are personal and created only after a one-time code is verified.

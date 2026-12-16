@@ -137,7 +137,10 @@
         </form>
 
         <div class="auth-alt" id="authAlt" hidden>
-          <span class="auth-divider"><span data-i18n="auth.or">or</span></span>
+          <span class="auth-divider" id="authDivider"><span data-i18n="auth.or">or</span></span>
+          <button class="auth-demo" id="demoSignIn" type="button" hidden data-i18n="auth.demo">
+            Try the demo — no sign-in
+          </button>
           <a class="auth-google" id="googleSignIn" href="/auth/google/start">
             <svg class="google-mark" viewBox="0 0 48 48" aria-hidden="true">
               <path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.7-2.1 5-4.4 6.6v5.5h7.1c4.2-3.8 6.6-9.5 6.6-16.1z"/>
@@ -150,6 +153,9 @@
           <button class="auth-dev" id="devSignIn" type="button" hidden data-i18n="auth.dev">
             Continue locally (dev)
           </button>
+          <p class="auth-demo-note" id="authDemoNote" hidden data-i18n="auth.demoNote">
+            Demo workspace with fictional sample data. It is temporary and resets when this preview restarts.
+          </p>
         </div>
       </div>
       <p class="auth-error" id="authError" role="alert" hidden></p>

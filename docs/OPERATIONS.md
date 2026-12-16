@@ -17,9 +17,13 @@ variables (or a password manager) only.
 - **Paid launch shape:** Render Starter web service + 1 GB persistent disk at
   `/var/data`, SQLite at `/var/data/solizac.db`, verified snapshots in
   `/var/data/backups` (startup and every 24h, keep 7 by default).
-- **Free preview shape:** Render free web service, no disk, Brevo HTTPS email,
-  `SOLIZAC_BACKUP_ENABLED=0`, no `SOLIZAC_DB` override. Accounts, chats and
-  backups are lost on sleep/restart/redeploy; treat every account as disposable.
+- **Free preview shape:** Render free web service from `render.free.yaml`, no
+  disk, `SOLIZAC_PROVIDER=demo`, `SOLIZAC_DEMO_ACCESS=1`,
+  `SOLIZAC_BACKUP_ENABLED=0`, no `SOLIZAC_DB` override. The preview works with
+  no environment values: **Try the demo — no sign-in** opens a disposable guest
+  workspace seeded with fictional data. Add Brevo HTTPS email only if you also
+  want to test verified accounts. Guest workspaces, accounts, chats and backups
+  are lost on sleep/restart/redeploy; treat everything as disposable.
 - **Health endpoint:** `GET /api/health` is public and always returns HTTP 200
   while the process is up. Inspect the JSON body: `"status": "ok"` is healthy;
   `"status": "degraded"` means a hosted teacher was configured but is not
@@ -69,8 +73,10 @@ python scripts/check_health.py https://<service>.onrender.com --json
 
 Exit codes: `0` healthy, `1` degraded or a required check failed, `2` network
 or invalid-response error. `--require-email` fails if Brevo/SMTP is not
-configured; `--require-teacher` fails if the app is serving the demo engine
-instead of the hosted teacher.
+configured (leave it off for a guest-only demo preview); `--require-teacher`
+fails if the app is serving the demo engine instead of the hosted teacher. The
+health payload's `auth.demo_access` and the healthy summary both show when the
+no-signup preview demo is enabled.
 
 ### Configuration and logs
 
@@ -309,8 +315,9 @@ Only applies if Google sign-in is enabled.
 3. Decide email transport: keep Brevo HTTPS (works on any plan) or switch to
    Gmail/SMTP app password on the paid instance. Do not configure both unless
    you intend `auto` preference for Brevo.
-4. Add a paid Gemini key/budget alert if 24/7 hosted replies matter, configure
-   an external monitor, set `SOLIZAC_CONTACT_EMAIL`, optionally set
+4. Add a paid Gemini key/budget alert if 24/7 hosted replies matter, set
+   `SOLIZAC_DEMO_ACCESS=0` (verify guest sign-in is gone), configure an external
+   monitor, set `SOLIZAC_CONTACT_EMAIL`, optionally set
    `SOLIZAC_OPERATOR_TOKEN`, and rehearse a backup restore.
 5. Repeat the verification checklist in
    [`DEPLOY_RENDER.md`](DEPLOY_RENDER.md) and `scripts/preflight.py` before

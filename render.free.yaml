@@ -4,10 +4,13 @@
 #   Render Dashboard -> New -> Blueprint -> select this repo
 #   -> Blueprint Path: render.free.yaml
 #
-# This plan has no persistent disk. Accounts, chats and uploads disappear on
-# sleep, restart or redeploy, and the service sleeps after inactivity. Email
-# sign-in uses Brevo's HTTPS API because Render's free web plan blocks outbound
-# SMTP. Move to render.yaml (paid Starter + disk) before real use.
+# No environment variables are required to deploy. Visitors click "Try the
+# demo" to open a disposable guest workspace seeded with fictional sample data;
+# real email accounts still require email verification and are not seeded.
+#
+# This plan has no persistent disk. Guest workspaces, accounts, chats and
+# uploads disappear on sleep, restart or redeploy, and the service sleeps after
+# inactivity. Move to render.yaml (paid Starter + disk) before real use.
 services:
   - type: web
     name: solizac-preview
@@ -23,7 +26,8 @@ services:
       - key: SOLIZAC_ENV
         value: production
       # Demo engine works without a Gemini key. After adding a free Google AI
-      # Studio key in Environment, change this value to "gemini".
+      # Studio key in Environment, change this value to "gemini"; doing so also
+      # closes the no-signup demo workspace automatically.
       - key: SOLIZAC_PROVIDER
         value: demo
       - key: SOLIZAC_SEED_DEMO
@@ -32,21 +36,24 @@ services:
         value: "0"
       - key: SOLIZAC_DEV_LOGIN
         value: "0"
+      # Explicit preview-only guest access: works only with PROVIDER=demo.
+      - key: SOLIZAC_DEMO_ACCESS
+        value: "1"
       - key: SOLIZAC_WEB
         value: "1"
       - key: SOLIZAC_BACKUP_ENABLED
         value: "0"
-      # Brevo HTTPS email (free plan: 300 emails/day, verified sender needed).
-      # Required to create accounts on the preview; leave blank only for a
-      # no-sign-in UI smoke test.
-      - key: SOLIZAC_EMAIL_PROVIDER
-        value: brevo
-      - key: SOLIZAC_BREVO_API_KEY
-        sync: false
-      - key: SOLIZAC_EMAIL_FROM
-        sync: false
-      - key: SOLIZAC_CONTACT_EMAIL
-        sync: false
+      # Optional: to test verified email accounts too, uncomment these and set
+      # values in Render. Brevo's free plan allows 300 emails/day and needs a
+      # verified sender; it works on Render's free plan over HTTPS.
+      # - key: SOLIZAC_EMAIL_PROVIDER
+      #   value: brevo
+      # - key: SOLIZAC_BREVO_API_KEY
+      #   sync: false
+      # - key: SOLIZAC_EMAIL_FROM
+      #   sync: false
+      # - key: SOLIZAC_CONTACT_EMAIL
+      #   sync: false
       # Optional Google sign-in; add later in Environment if needed.
       # - key: GOOGLE_CLIENT_ID
       #   sync: false

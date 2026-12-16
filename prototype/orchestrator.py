@@ -142,16 +142,22 @@ _SCENARIO_FR = {
 # --------------------------------------------------------------------------
 
 
-def build_scenarios(session_id: str, language: str = "en") -> list[dict[str, Any]]:
+def build_scenarios(
+    session_id: str,
+    language: str = "en",
+    demo_mode: bool | None = None,
+) -> list[dict[str, Any]]:
     """Scenario chips for the demo strip, derived from session context.
 
     Hosted accounts start clean, so the curated demo strip is only returned
-    when demo mode is enabled. A reply draft discovered inside the session's own
-    history still gets promoted to the top. French sessions get French labels
-    and prompts so tapping a chip sends a command the planner understands.
+    when demo mode is enabled or the preview guest workspace is active. A reply
+    draft discovered inside the session's own history still gets promoted to
+    the top. French sessions get French labels and prompts so tapping a chip
+    sends a command the planner understands.
     """
     scenarios = []
-    if config.DEMO_MODE:
+    show_demo = config.DEMO_MODE if demo_mode is None else demo_mode
+    if show_demo:
         for scenario in SCENARIOS:
             item = dict(scenario)
             if language == "fr":
@@ -224,6 +230,7 @@ async def bootstrap(
     session_id: str | None = None,
     language: str | None = None,
     persona: dict[str, Any] | None = None,
+    demo_mode: bool | None = None,
 ) -> dict[str, Any]:
     session = ensure_session(session_id, language)
     persona = persona or seed.PERSONA
@@ -253,7 +260,9 @@ async def bootstrap(
         "messages": _messages(session["id"]),
         "memories": list_memories(session["id"]),
         "device": device_state(session["id"], persona),
-        "scenarios": build_scenarios(session["id"], session["language"]),
+        "scenarios": build_scenarios(
+            session["id"], session["language"], demo_mode=demo_mode
+        ),
         "grants": consent.list_grants(session["id"]),
         "web": {
             "enabled": config.WEB_LOOKUP_ENABLED,
@@ -930,5 +939,5 @@ def permission_status(session_id: str, request_id: str) -> dict[str, Any]:
     return consent.public_request(request) or {}
 
 
-def reset_demo(session_id: str) -> None:
-    db.reset(session_id)
+def reset_demo(session_id: str, seed_demo: bool | None = None) -> None:
+    db.reset(session_id, seed_demo=seed_demo)

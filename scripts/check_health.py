@@ -72,7 +72,11 @@ def evaluate_payload(
 
     teacher_label = teacher.get("status") or teacher.get("kind") or "unknown"
     email_state = "configured" if auth.get("email_code") else "disabled"
-    return True, f"healthy; teacher={teacher_label}; email_signin={email_state}"
+    demo_state = "; demo_access=enabled" if auth.get("demo_access") else ""
+    return (
+        True,
+        f"healthy; teacher={teacher_label}; email_signin={email_state}{demo_state}",
+    )
 
 
 def fetch_health(url: str, timeout: float = DEFAULT_TIMEOUT) -> dict[str, Any]:
@@ -118,7 +122,7 @@ def build_result(
         },
         "auth": {
             key: auth.get(key)
-            for key in ("email_code", "google")
+            for key in ("email_code", "google", "demo_access")
             if key in auth
         },
     }

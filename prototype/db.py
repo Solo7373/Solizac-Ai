@@ -440,11 +440,12 @@ def init() -> None:
         conn.close()
 
 
-def reset(session_id: str) -> None:
+def reset(session_id: str, seed_demo: bool | None = None) -> None:
     """Wipe one account's chat and demo workspace data.
 
     Accounts, sign-in sessions and the shared public web cache are kept. New
-    sessions reseed the demo only when demo mode is enabled.
+    sessions reseed the demo only when demo mode is enabled, or when the caller
+    explicitly seeds a preview guest workspace.
     """
     scoped = (
         "chat_messages",
@@ -465,7 +466,8 @@ def reset(session_id: str) -> None:
         conn.commit()
     finally:
         conn.close()
-    if config.SEED_DEMO:
+    should_seed = config.SEED_DEMO if seed_demo is None else seed_demo
+    if should_seed:
         from . import seed
 
         seed.seed_for_session(session_id)

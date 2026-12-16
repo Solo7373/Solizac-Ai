@@ -27,6 +27,13 @@ server, the code is shown on the sign-in card so the flow can be tested before
 email credentials exist; production sends real email through Brevo's HTTPS API
 or SMTP and never shows the code.
 
+On a preview deployment with `SOLIZAC_DEMO_ACCESS=1` and
+`SOLIZAC_PROVIDER=demo`, the sign-in card also offers **Try the demo — no
+sign-in**. That creates a disposable guest workspace seeded with fictional
+sample data, so the app can be tested without an email provider or AI key. Real
+accounts still require email verification; the guest option is ignored for
+hosted providers and never seeds verified accounts.
+
 Simple greetings and small talk work out of the box in English, Swahili,
 Luganda and French — “hi”, “how are you?”, “thanks”, “tell me a joke”, “who are
 you?” and “goodbye” all get a natural reply without touching the device.
@@ -122,9 +129,12 @@ ignored when `SOLIZAC_ENV=production`.
   erases chats, attachments, memories, grants and audit history, and revokes
   every sign-in for the account.
 - Production starts clean: `SOLIZAC_ENV=production` forces debug codes off,
-  requires a configured email transport (Brevo HTTPS API or SMTP), and disables
-  the demo seed, demo scenarios, dev login and the API docs. Existing demo data
-  is local only.
+  requires a configured email transport (Brevo HTTPS API or SMTP) for email
+  sign-in, and disables the demo seed, demo scenarios, dev login and the API
+  docs. Existing demo data is local only. The one explicit exception is a
+  preview deployment with `SOLIZAC_DEMO_ACCESS=1` and `SOLIZAC_PROVIDER=demo`:
+  its disposable guest workspaces are seeded, while verified accounts remain
+  clean and email sign-in still fails closed without a transport.
 
 ## Teacher, branding and legal pages
 
@@ -191,7 +201,9 @@ only needed if you also want **Continue with Google**.
 
 A copy-paste checklist with troubleshooting and the zero-cost preview path lives
 in [`docs/DEPLOY_RENDER.md`](../docs/DEPLOY_RENDER.md). The paid launch shape is
-in `render.yaml`; the free preview Blueprint is `render.free.yaml`. Day-2
+in `render.yaml`; the free preview Blueprint is `render.free.yaml`, which needs
+no email or AI keys and opens the no-signup guest demo. Add Brevo values later
+only if you want to test verified email accounts on the preview. Day-2
 monitoring, incident triage, secret rotation and restore drills are in
 [`docs/OPERATIONS.md`](../docs/OPERATIONS.md).
 
@@ -216,6 +228,7 @@ monitoring, incident triage, secret rotation and restore drills are in
    | `SOLIZAC_SEED_DEMO` | `0` |
    | `SOLIZAC_DEMO_MODE` | `0` |
    | `SOLIZAC_DEV_LOGIN` | `0` |
+   | `SOLIZAC_DEMO_ACCESS` | `0` (durable launch; only `1` on a free preview with `SOLIZAC_PROVIDER=demo`) |
    | `SOLIZAC_EMAIL_PROVIDER` | `auto`, `brevo` or `smtp` |
    | `SOLIZAC_BREVO_API_KEY` | Brevo transactional API key (HTTPS email path) |
    | `SOLIZAC_EMAIL_FROM` | Verified sender address for Brevo or SMTP |
@@ -437,6 +450,7 @@ The tests use a temporary database per test. They never touch
 | `SOLIZAC_DEV_LOGIN` | `0` | Local-only passwordless dev login; ignored in production |
 | `SOLIZAC_SEED_DEMO` | `1` locally, `0` in production | Seed the fictional phone data for a new session |
 | `SOLIZAC_DEMO_MODE` | `1` locally, `0` in production | Show demo scenarios and allow demo reset |
+| `SOLIZAC_DEMO_ACCESS` | `0` | Preview-only no-signup guest demo: **Try the demo — no sign-in** creates a disposable, seeded guest workspace. Works only with `SOLIZAC_PROVIDER=demo`; ignored/closed for hosted providers |
 | `SOLIZAC_PROVIDER` | `auto` | `demo`, `ollama`, `gemini`, `solizac` or `auto` |
 | `SOLIZAC_BACKEND` | *(alias)* | Older name for `SOLIZAC_PROVIDER` |
 | `SOLIZAC_DB` | `prototype/data/solizac.db` | SQLite file |
@@ -472,8 +486,10 @@ The tests use a temporary database per test. They never touch
 With `SOLIZAC_ENV=production` the app expects to sit behind an HTTPS proxy.
 Render terminates TLS, sets `RENDER_EXTERNAL_URL`, and forwards the public
 origin. Cookies are `Secure`, debug codes and dev login are unavailable, the
-demo reset endpoint returns 404, `/docs` and `/openapi.json` are disabled, and
-email sign-in fails closed unless Brevo or SMTP is configured. Keep
+demo reset endpoint returns 404 for normal accounts (preview guest workspaces
+are the exception when `SOLIZAC_DEMO_ACCESS=1` and `SOLIZAC_PROVIDER=demo`),
+`/docs` and `/openapi.json` are disabled, and email sign-in fails closed unless
+Brevo or SMTP is configured. Keep
 `SOLIZAC_BREVO_API_KEY`, `SOLIZAC_SMTP_PASSWORD`, `GOOGLE_CLIENT_SECRET`,
 `SOLIZAC_OPERATOR_TOKEN` and `SOLIZAC_GEMINI_API_KEY` in Render's environment
 variables only — never in the repository or chat.

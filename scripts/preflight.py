@@ -93,6 +93,10 @@ def run_checks() -> list[Check]:
     def add(name: str, status: str, detail: str) -> None:
         checks.append(Check(name=name, status=status, detail=detail))
 
+    provider_name = (config.PROVIDER or "auto").strip().lower()
+    demo_access_flag = bool(getattr(config, "DEMO_ACCESS", False))
+    demo_access_active = demo_access_flag and provider_name == "demo"
+
     # --- Environment and public origin ---------------------------------
     if config.IS_PRODUCTION:
         add("environment", "pass", "SOLIZAC_ENV is production.")
@@ -215,11 +219,19 @@ def run_checks() -> list[Check]:
             if choice in {"auto", "brevo"}
             else "set SOLIZAC_SMTP_HOST and SOLIZAC_EMAIL_FROM (or SOLIZAC_SMTP_FROM)"
         )
-        add(
-            "email_delivery",
-            "fail",
-            f"Email sign-in has no working transport; {fix}.",
-        )
+        if demo_access_active:
+            add(
+                "email_delivery",
+                "warn",
+                "No email transport configured; this preview is usable through the "
+                "no-signup demo workspace. Add Brevo to test verified accounts.",
+            )
+        else:
+            add(
+                "email_delivery",
+                "fail",
+                f"Email sign-in has no working transport; {fix}.",
+            )
     elif provider == "brevo":
         add(
             "email_delivery",
@@ -256,11 +268,19 @@ def run_checks() -> list[Check]:
 
     contact = (config.CONTACT_EMAIL or "").strip()
     if not contact:
-        add(
-            "contact_email",
-            "fail",
-            "No public contact address; set SOLIZAC_CONTACT_EMAIL or a sender address.",
-        )
+        if demo_access_active:
+            add(
+                "contact_email",
+                "warn",
+                "No public contact address on this demo preview; set "
+                "SOLIZAC_CONTACT_EMAIL before a real launch.",
+            )
+        else:
+            add(
+                "contact_email",
+                "fail",
+                "No public contact address; set SOLIZAC_CONTACT_EMAIL or a sender address.",
+            )
     elif not EMAIL_RE.match(contact):
         add(
             "contact_email",
@@ -271,7 +291,22 @@ def run_checks() -> list[Check]:
         add("contact_email", "pass", f"Public contact: {contact}")
 
     # --- Teacher, optional sign-in, diagnostics -------------------------
-    provider_name = (config.PROVIDER or "auto").strip().lower()
+    if demo_access_flag:
+        if demo_access_active:
+            add(
+                "demo_access",
+                "warn",
+                "No-signup guest demo is enabled (SOLIZAC_DEMO_ACCESS=1 with "
+                "SOLIZAC_PROVIDER=demo). Real accounts still require email "
+                "verification; use the durable blueprint before launch.",
+            )
+        else:
+            add(
+                "demo_access",
+                "fail",
+                "SOLIZAC_DEMO_ACCESS only works when SOLIZAC_PROVIDER=demo; "
+                f"currently {provider_name!r}. Remove the flag or switch to demo.",
+            )
     gemini_keys = [config.GEMINI_API_KEY, *config.GEMINI_EXTRA_KEYS]
     if provider_name == "gemini":
         if not any(key.strip() for key in gemini_keys if isinstance(key, str)):

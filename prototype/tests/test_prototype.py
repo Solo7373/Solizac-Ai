@@ -1814,6 +1814,75 @@ class ApiTests(unittest.TestCase):
                 self.assertTrue(status["authenticated"])
                 self.assertEqual(status["user"]["email"], "dev@solizac.local")
 
+    def test_demo_access_creates_disposable_seeded_guest_only_for_demo_provider(self) -> None:
+        llm._cache = None
+        try:
+            with TestClient(create_app(self.db_path)) as client:
+                with mock.patch.object(config, "DEMO_ACCESS", False), mock.patch.object(
+                    config, "PROVIDER", "demo"
+                ):
+                    self.assertEqual(client.post("/auth/demo").status_code, 404)
+                    self.assertFalse(
+                        client.get("/api/auth/status").json()["demo_access"]
+                    )
+
+                # Explicitly configured, but a hosted provider must close the
+                # no-signup path so anonymous traffic cannot spend API quota.
+                with mock.patch.object(config, "DEMO_ACCESS", True), mock.patch.object(
+                    config, "PROVIDER", "gemini"
+                ):
+                    llm._cache = None
+                    self.assertEqual(client.post("/auth/demo").status_code, 404)
+                    self.assertFalse(
+                        client.get("/api/auth/status").json()["demo_access"]
+                    )
+
+                with mock.patch.object(config, "DEMO_ACCESS", True), mock.patch.object(
+                    config, "PROVIDER", "demo"
+                ), mock.patch.object(config, "SEED_DEMO", False), mock.patch.object(
+                    config, "DEMO_MODE", False
+                ):
+                    llm._cache = None
+                    self.assertTrue(
+                        client.get("/api/auth/status").json()["demo_access"]
+                    )
+                    self.assertTrue(client.get("/api/health").json()["auth"]["demo_access"])
+
+                    response = client.post("/auth/demo")
+                    self.assertEqual(response.status_code, 200)
+                    cookie = response.headers.get("set-cookie", "").lower()
+                    self.assertIn("httponly", cookie)
+                    self.assertIn("samesite=lax", cookie)
+
+                    authed = client.get("/api/auth/status").json()
+                    self.assertTrue(authed["authenticated"])
+                    self.assertEqual(authed["user"]["name"], "Guest")
+                    self.assertEqual(authed["user"]["email"], "")
+                    self.assertTrue(authed["user"]["guest"])
+
+                    boot = client.get("/api/bootstrap", params={"language": "en"}).json()
+                    self.assertTrue(boot["auth"]["demo_mode"])
+                    self.assertTrue(boot["auth"]["guest"])
+                    self.assertEqual(boot["device"]["unread_count"], 3)
+                    self.assertGreaterEqual(len(boot["scenarios"]), 5)
+                    session_id = boot["session"]["id"]
+
+                    reset = client.post(
+                        "/api/demo/reset", params={"session_id": session_id}
+                    )
+                    self.assertEqual(reset.status_code, 200)
+                    after = client.get("/api/bootstrap", params={"language": "en"}).json()
+                    self.assertEqual(after["device"]["unread_count"], 3)
+
+                    # Signing out and re-entering creates a fresh disposable
+                    # workspace instead of reopening someone else's guest data.
+                    client.post("/auth/logout")
+                    self.assertEqual(client.post("/auth/demo").status_code, 200)
+                    other = client.get("/api/auth/status").json()
+                    self.assertNotEqual(other["user"]["id"], authed["user"]["id"])
+        finally:
+            llm._cache = None
+
     def test_email_code_creates_a_verified_personal_account(self) -> None:
         with (
             mock.patch.object(config, "OTP_DEBUG", True),
@@ -2510,6 +2579,7 @@ class PreflightTests(unittest.TestCase):
             "COOKIE_SECURE": True,
             "SEED_DEMO": False,
             "DEMO_MODE": False,
+            "DEMO_ACCESS": False,
             "DEV_LOGIN": False,
             "OTP_DEBUG": False,
             "DB_PATH": self.root / "data" / "solizac.db",
@@ -2606,6 +2676,30 @@ class PreflightTests(unittest.TestCase):
         self.assertIn("NOT READY", text)
         self.assertNotIn("tiny-op-token", json.dumps(report) + text)
 
+    def test_zero_cost_demo_preview_without_email_passes_with_warnings(self) -> None:
+        checks, report = self._run(
+            env_overrides={"RENDER": "true"},
+            BACKUP_ENABLED=False,
+            EMAIL_PROVIDER="auto",
+            BREVO_API_KEY="",
+            EMAIL_FROM="",
+            SMTP_HOST="",
+            CONTACT_EMAIL="",
+            PROVIDER="demo",
+            DB_PATH=self.root / "ephemeral" / "solizac.db",
+            DEMO_ACCESS=True,
+        )
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["summary"]["failed"], 0)
+        self.assertEqual(checks["email_delivery"].status, "warn")
+        self.assertEqual(checks["contact_email"].status, "warn")
+        self.assertEqual(checks["demo_access"].status, "warn")
+        self.assertEqual(checks["teacher"].status, "warn")
+
+        mismatch, mismatch_report = self._run(DEMO_ACCESS=True, PROVIDER="gemini")
+        self.assertFalse(mismatch_report["ok"])
+        self.assertEqual(mismatch["demo_access"].status, "fail")
+
     def test_free_preview_on_render_warns_instead_of_blocking(self) -> None:
         checks, report = self._run(
             env_overrides={"RENDER": "true"},
@@ -2652,7 +2746,7 @@ class HealthCheckTests(unittest.TestCase):
                 "fallback": False,
                 "multi_model": True,
             },
-            "auth": {"email_code": True, "google": False},
+            "auth": {"email_code": True, "google": False, "demo_access": True},
         }
 
     def test_health_url_normalizes_and_rejects_invalid_schemes(self) -> None:
@@ -2740,6 +2834,7 @@ class HealthCheckTests(unittest.TestCase):
         report = json.loads(stdout.getvalue())
         self.assertTrue(report["ok"])
         self.assertEqual(report["auth"]["email_code"], True)
+        self.assertEqual(report["auth"]["demo_access"], True)
         self.assertEqual(report["teacher"]["status"], "teacher")
 
         degraded = {**self.healthy_payload, "status": "degraded"}

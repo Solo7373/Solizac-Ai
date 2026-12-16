@@ -2,8 +2,9 @@
 #
 # The persistent disk is required: SQLite holds accounts, sign-in sessions and
 # chat data. Render's free web tier cannot attach a disk and sleeps after
-# inactivity, so this blueprint uses the Starter plan. Change plan to "free"
-# only for a throwaway preview (all accounts and chats will be lost on deploy).
+# inactivity, so this blueprint uses the Starter plan. For a zero-cost
+# throwaway preview, use render.free.yaml instead (no-signup guest demo, no
+# disk; all guest workspaces, accounts and chats are lost on redeploy).
 services:
   - type: web
     name: solizac
@@ -46,6 +47,9 @@ services:
       - key: SOLIZAC_DEMO_MODE
         value: "0"
       - key: SOLIZAC_DEV_LOGIN
+        value: "0"
+      # Durable launch uses verified accounts only; no anonymous guest demo.
+      - key: SOLIZAC_DEMO_ACCESS
         value: "0"
       - key: SOLIZAC_WEB
         value: "1"

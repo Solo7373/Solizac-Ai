@@ -322,6 +322,7 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
                 "google": auth.google_configured(),
                 "email_code": verification.available(),
                 "dev_login": auth.dev_login_enabled(),
+                "demo_access": auth.demo_access_enabled(),
             },
             "privacy": "local data; hosted Solizac services only when selected",
         }
@@ -347,6 +348,7 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
             "google": auth.google_configured(),
             "email_code": verification.available(),
             "dev_login": auth.dev_login_enabled(),
+            "demo_access": auth.demo_access_enabled(),
             "demo_mode": config.DEMO_MODE,
         }
 
@@ -515,6 +517,25 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         auth.set_auth_cookie(response, token)
         return response
 
+    @app.post("/auth/demo")
+    async def demo_login(request: Request):
+        if not auth.demo_access_enabled():
+            raise HTTPException(status_code=404, detail="Not available.")
+        if auth.rate_limited(
+            f"demo-login:{_client_key(request)}", limit=20, window=3600
+        ):
+            raise HTTPException(
+                status_code=429,
+                detail="Too many demo sessions from this connection. Try again later.",
+            )
+        user = auth.create_demo_guest()
+        token, _expires = auth.create_auth_session(
+            user["id"], request.headers.get("user-agent") or ""
+        )
+        response = JSONResponse({"ok": True, "user": auth.public_user(user)})
+        auth.set_auth_cookie(response, token)
+        return response
+
     @app.post("/auth/logout")
     async def logout(request: Request):
         auth.revoke_auth_session(request.cookies.get(auth.COOKIE_NAME))
@@ -575,15 +596,22 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         user: dict[str, Any] = Depends(_require_user),
     ):
         owned = _session_id(user, session_id, language)
+        guest = auth.is_guest_user(user["id"])
+        demo_mode = config.DEMO_MODE or guest
         data = await orchestrator.bootstrap(
-            owned, language, auth.persona_for_user(user)
+            owned,
+            language,
+            auth.persona_for_user(user),
+            demo_mode=demo_mode,
         )
         data["user"] = auth.public_user(user)
         data["auth"] = {
             "google": auth.google_configured(),
             "email_code": verification.available(),
             "dev_login": auth.dev_login_enabled(),
-            "demo_mode": config.DEMO_MODE,
+            "demo_access": auth.demo_access_enabled(),
+            "demo_mode": demo_mode,
+            "guest": guest,
         }
         return data
 
@@ -755,9 +783,13 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         session_id: str | None = Query(default=None),
         user: dict[str, Any] = Depends(_require_user),
     ):
-        if not config.DEMO_MODE:
+        guest = auth.is_guest_user(user["id"])
+        if not (config.DEMO_MODE or guest):
             raise HTTPException(status_code=404, detail="Not available.")
-        orchestrator.reset_demo(_session_id(user, session_id))
+        orchestrator.reset_demo(
+            _session_id(user, session_id),
+            seed_demo=config.SEED_DEMO or guest,
+        )
         return {"ok": True}
 
     @app.exception_handler(consent.PermissionDenied)

@@ -14,8 +14,12 @@ access. Google sign-in is optional; email verification is the primary method.
   - **Free web service** (no card, no disk): works for a throwaway preview or
     demo. It sleeps after inactivity, its filesystem resets on restart or
     redeploy, and Render blocks outbound SMTP on ports `25`, `465` and `587`.
-    Use Brevo's HTTPS email API and treat all accounts as temporary.
-- One email delivery path:
+    `render.free.yaml` starts with `SOLIZAC_PROVIDER=demo` and
+    `SOLIZAC_DEMO_ACCESS=1`, so visitors can click **Try the demo — no sign-in**
+    and get a disposable, fictional guest workspace without any email or AI key
+    configured. Treat all accounts and chats as temporary.
+- For verified accounts (required for the durable launch), one email delivery
+  path:
   - **Brevo transactional API over HTTPS** (free plan: 300 emails/day, verified
     sender required, Brevo branding on emails). Works on both free and paid
     Render services because it uses port `443`.
@@ -107,28 +111,36 @@ Create a **Web Service** with the repository, Python runtime, the build and
 start commands above, health check `/api/health`, and a 1 GB disk mounted at
 `/var/data`. Add the environment variables from `render.yaml` and section 4.
 
-### Free preview path — no card, ephemeral data
+### Free preview path — no card, no keys, ephemeral data
 
-Use this only to demo the hosted app or test the onboarding flow. Accounts,
-chats, attachments and backups disappear when the free service sleeps or
-redeploys, and the browser may wait while Render cold-starts it.
+Use this only to demo the hosted app or test the onboarding flow.
+`render.free.yaml` requires no environment variables or accounts: it runs the
+demo engine with `SOLIZAC_DEMO_ACCESS=1`, so a visitor clicks **Try the demo —
+no sign-in** and gets a disposable guest workspace seeded with fictional sample
+data. Guest workspaces, real accounts, chats, attachments and backups disappear
+when the free service sleeps or redeploys, and the browser may wait while Render
+cold-starts it.
 
 **Blueprint path (recommended for preview):**
 
-1. Create a free Brevo account, verify a sender address and create a
-   transactional API key (section 2, Option A).
-2. In Render, choose **New → Blueprint**, connect this repository, and set
+1. In Render, choose **New → Blueprint**, connect this repository, and set
    **Blueprint Path** to `render.free.yaml`.
-3. Fill the prompted environment variables:
-   - `SOLIZAC_BREVO_API_KEY` — your Brevo transactional API key
-   - `SOLIZAC_EMAIL_FROM` — your verified Brevo sender
-   - `SOLIZAC_CONTACT_EMAIL` — your monitored mailbox
-4. Deploy and open the `https://<service>.onrender.com` URL. The preview starts
-   with `SOLIZAC_PROVIDER=demo` and `SOLIZAC_BACKUP_ENABLED=0`; no disk is
-   attached.
-5. Optional later in Render → Environment: add `SOLIZAC_GEMINI_API_KEY` and
-   change `SOLIZAC_PROVIDER` to `gemini` for hosted teacher replies, or add
-   Google OAuth variables.
+2. Deploy with no prompted environment variables. The service starts on the
+   free plan with no disk, `SOLIZAC_PROVIDER=demo`, `SOLIZAC_DEMO_ACCESS=1` and
+   `SOLIZAC_BACKUP_ENABLED=0`.
+3. Open the `https://<service>.onrender.com` URL and click **Try the demo — no
+   sign-in**. You can test chat, consent cards, notes, reminders and French
+   without signing up. The card labels it as a temporary workspace with
+   fictional data.
+4. Optional, to test verified email accounts too: add `SOLIZAC_BREVO_API_KEY`,
+   `SOLIZAC_EMAIL_FROM` and `SOLIZAC_CONTACT_EMAIL` in Render → Environment (and
+   set `SOLIZAC_EMAIL_PROVIDER=brevo`), using section 2 Option A.
+5. Optional later: add `SOLIZAC_GEMINI_API_KEY`, change `SOLIZAC_PROVIDER` to
+   `gemini` for hosted teacher replies, and set `SOLIZAC_DEMO_ACCESS=0` (guest
+   access also closes automatically whenever the provider is not `demo`), or
+   add Google OAuth variables.
+6. Move to the paid Starter blueprint (`render.yaml`) before inviting real
+   users or storing real work.
 
 **Manual path (equivalent):**
 
@@ -143,21 +155,24 @@ redeploys, and the browser may wait while Render cold-starts it.
    | --- | --- |
    | `SOLIZAC_ENV` | `production` |
    | `SOLIZAC_PROVIDER` | `demo` for preview, or `gemini` with a free Google AI Studio key |
-   | `SOLIZAC_EMAIL_PROVIDER` | `brevo` |
-   | `SOLIZAC_BREVO_API_KEY` | your free Brevo API key |
-   | `SOLIZAC_EMAIL_FROM` | your verified Brevo sender |
-   | `SOLIZAC_CONTACT_EMAIL` | your monitored mailbox |
+   | `SOLIZAC_DEMO_ACCESS` | `1` for the no-signup preview demo; needed only with `SOLIZAC_PROVIDER=demo` |
    | `SOLIZAC_BACKUP_ENABLED` | `0` |
    | `SOLIZAC_SEED_DEMO` | `0` |
    | `SOLIZAC_DEMO_MODE` | `0` |
    | `SOLIZAC_DEV_LOGIN` | `0` |
 
+   Optional for verified accounts: `SOLIZAC_EMAIL_PROVIDER=brevo`,
+   `SOLIZAC_BREVO_API_KEY`, `SOLIZAC_EMAIL_FROM`, `SOLIZAC_CONTACT_EMAIL`.
+   Without them, email sign-in shows as unavailable and the guest demo remains
+   usable.
+
    Do **not** set `SOLIZAC_DB=/var/data/solizac.db` without a disk; leave it
    unset so SQLite lives in the ephemeral app directory. Render supplies
    `RENDER_EXTERNAL_URL`, so do not set `SOLIZAC_PUBLIC_URL` for the
    `onrender.com` URL.
-4. Deploy and test sign-in with Brevo. Treat every account as disposable and do
-   not ask real users to store important work there. Move to the paid Starter
+4. Deploy and click **Try the demo — no sign-in**, or configure Brevo to test
+   verified accounts. Treat every account and guest workspace as disposable and
+   do not ask real users to store important work there. Move to the paid Starter
    blueprint before a real launch.
 
 ## 4. Environment variables
@@ -173,6 +188,7 @@ redeploys, and the browser may wait while Render cold-starts it.
 | `SOLIZAC_SEED_DEMO` | `0` |
 | `SOLIZAC_DEMO_MODE` | `0` |
 | `SOLIZAC_DEV_LOGIN` | `0` |
+| `SOLIZAC_DEMO_ACCESS` | `0` on durable launch; `1` only on a free preview with `SOLIZAC_PROVIDER=demo` (guest access closes automatically for hosted providers) |
 | `SOLIZAC_EMAIL_PROVIDER` | `auto`, `brevo` or `smtp`; `auto` prefers Brevo when configured |
 | `SOLIZAC_BREVO_API_KEY` | Brevo API key (secret; Brevo path) |
 | `SOLIZAC_EMAIL_FROM` | verified sender address (Brevo or SMTP) |
@@ -280,7 +296,8 @@ drills, use [`OPERATIONS.md`](OPERATIONS.md) and
    shell; without the header it must return 404:
    `curl -H "X-Solizac-Operator: $TOKEN" https://<service>.onrender.com/api/operator/teacher`
 10. Run `python scripts/preflight.py` inside the Render Shell and fix any FAIL
-    rows. On the free preview, persistence/backup/SMTP warnings are expected.
+    rows. On the free preview, persistence/backup/SMTP/demo-access warnings are
+    expected.
 11. Sign out. `/api/bootstrap` returns 401 and the sign-in card returns.
 12. Sign in again with the same address and confirm the chat history is intact
     (paid disk only; free previews reset on sleep/redeploy).
@@ -293,6 +310,11 @@ drills, use [`OPERATIONS.md`](OPERATIONS.md) and
 To test the whole flow locally before email credentials exist, run in
 development mode. The server prints the code and shows a **Local test code**
 line on the card. Production never does this.
+
+On the free preview, steps 2–4 are replaced by clicking **Try the demo — no
+sign-in**: the guest workspace opens with fictional seeded data and needs no
+email, Brevo account or Gemini key. The remaining checks (teacher label,
+Privacy/Terms links, health, mobile layout, language switching) still apply.
 
 ## 6. Optional: Google OAuth
 
@@ -328,6 +350,11 @@ for that domain as well.
   been reached. For SMTP, confirm all `SOLIZAC_SMTP_*` values are set and the
   port/TLS pair is right (`587` + STARTTLS, or `465` + SSL), and that the
   password is an app password. Check spam and the Render logs.
+- **No “Try the demo” button on the free preview** — confirm
+  `SOLIZAC_PROVIDER=demo` and `SOLIZAC_DEMO_ACCESS=1`, and check that
+  `/api/health` shows `auth.demo_access: true`. The flag is intentionally
+  ignored when `SOLIZAC_PROVIDER` is `gemini` or another hosted provider, and
+  `preflight.py` reports a FAIL if the two settings disagree.
 - **`Email verification is not configured`** — neither transport is complete.
   Set `SOLIZAC_BREVO_API_KEY` with `SOLIZAC_EMAIL_FROM` (or `SOLIZAC_SMTP_FROM`)
   for Brevo, or `SOLIZAC_SMTP_HOST` with `SOLIZAC_EMAIL_FROM` /

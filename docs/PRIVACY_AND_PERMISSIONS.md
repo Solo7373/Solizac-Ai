@@ -42,6 +42,14 @@ rules to a demo web workspace:
   seeding, demo scenarios, dev login, debug codes, `/docs` and `/openapi.json`;
   cookies are `Secure`; email sign-in fails closed unless Brevo or SMTP is
   configured; cross-origin writes are rejected by an origin check.
+- The free preview Blueprint may explicitly enable a no-signup guest demo with
+  `SOLIZAC_DEMO_ACCESS=1` while `SOLIZAC_PROVIDER=demo`. Each guest gets a
+  disposable, rate-limited workspace seeded with fictional sample data, has no
+  real email address, and cannot be reopened from another browser. The flag is
+  ignored for hosted providers, and verified accounts are never seeded with
+  demo data. Guest data is temporary and resets with the ephemeral preview; the
+  Privacy Policy and Terms explain this and ask visitors not to enter real or
+  confidential information in the demo.
 - Browser capabilities follow the browser's own permission model as well as
   Solizac's grants. The microphone only works on HTTPS (or localhost). A
   first-visit primer explains why voice needs the mic and lets the user trigger

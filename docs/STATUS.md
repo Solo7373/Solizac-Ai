@@ -1,6 +1,6 @@
 # Status and remaining work
 
-Updated 15 December 2026. This is the launch view: what is shipped, what is
+Updated 17 December 2026. This is the launch view: what is shipped, what is
 still missing, and what is blocked on accounts, credentials or decisions.
 
 ## Shipped
@@ -8,6 +8,12 @@ still missing, and what is blocked on accounts, credentials or decisions.
 - Verified accounts: email one-time codes (HMAC-hashed, 10-minute lifetime,
   one use, resend and hourly limits), HTTP-only sessions, per-account data
   ownership, optional Google sign-in.
+- Preview guest demo: with `SOLIZAC_DEMO_ACCESS=1` and
+  `SOLIZAC_PROVIDER=demo`, the sign-in card offers **Try the demo — no sign-in**
+  and creates a rate-limited, disposable guest workspace seeded with fictional
+  sample data. No email, Brevo account or Gemini key is needed; the flag is
+  ignored for hosted providers, and verified accounts still require email
+  verification and stay unseeded in production.
 - Consent layer, per-scope grants, revocation and audit export. Device actions
   are simulated behind the same consent checks.
 - Memory, document/image/audio attachments, browser text-to-speech, and a
@@ -73,9 +79,11 @@ still missing, and what is blocked on accounts, credentials or decisions.
 
 1. **Render service.** The blueprint in `render.yaml` is ready but has not been
    applied. For a durable public launch use the paid Starter plan and the 1 GB
-   persistent disk at `/var/data`. For a zero-cost preview, create a free web
-   service without a disk and use Brevo HTTPS email; treat accounts and chats as
-   temporary and sleeping as expected.
+   persistent disk at `/var/data`. For a zero-cost preview, deploy
+   `render.free.yaml` (free web service, no disk, no keys required): it opens a
+   disposable guest demo with fictional data. Treat guest workspaces, accounts
+   and chats as temporary and sleeping as expected; add Brevo later only if you
+   want to test verified email accounts on the preview.
 2. **Email delivery.** No Brevo API key or SMTP credentials are configured yet.
    The code supports both paths. Free-tier launch route: create a Brevo account,
    verify a sender address, create a transactional API key, and set
@@ -106,20 +114,25 @@ still missing, and what is blocked on accounts, credentials or decisions.
 
 ### Zero-cost preview path (no upfront payment)
 
-1. Create a free Brevo account, verify a sender address and create a
-   transactional API key.
-2. In Render choose **New → Blueprint**, connect this repository, and set the
+1. In Render choose **New → Blueprint**, connect this repository, and set the
    Blueprint Path to `render.free.yaml` (`plan: free`, no disk).
-3. Enter `SOLIZAC_BREVO_API_KEY`, `SOLIZAC_EMAIL_FROM` and
-   `SOLIZAC_CONTACT_EMAIL` when prompted. The preview starts with
-   `SOLIZAC_PROVIDER=demo`; add a free Google AI Studio key and switch to
-   `gemini` later if desired.
-4. Deploy, open the `onrender.com` URL, and run `python scripts/preflight.py`
-   from the Render Shell. Warnings about no persistent disk, backups off, and
-   free-tier tradeoffs are expected; FAIL rows are not.
-5. Use the preview to validate onboarding, chat and email delivery. Move to the
-   paid Starter blueprint (`render.yaml`) before inviting real users or storing
-   real work, since free instances sleep and lose all data on restart/redeploy.
+2. Deploy with no environment variables. The Blueprint starts with
+   `SOLIZAC_PROVIDER=demo`, `SOLIZAC_DEMO_ACCESS=1` and
+   `SOLIZAC_BACKUP_ENABLED=0`; no Brevo account, Gemini key or card is needed.
+3. Open the `onrender.com` URL and click **Try the demo — no sign-in**. A
+   disposable guest workspace opens with fictional sample data; sign-up and
+   email delivery are not required to test chat, consent, language and mobile
+   layout.
+4. Run `python scripts/preflight.py` from the Render Shell. Warnings about the
+   guest demo, missing email transport/contact, no persistent disk, backups off
+   and the demo teacher are expected on this preview; FAIL rows are not.
+5. Optional later: add Brevo values in Render → Environment to test verified
+   email accounts, or add a free Google AI Studio key and switch
+   `SOLIZAC_PROVIDER` to `gemini` (also set `SOLIZAC_DEMO_ACCESS=0`; guest
+   access closes automatically for non-demo providers).
+6. Move to the paid Starter blueprint (`render.yaml`) before inviting real users
+   or storing real work, since free instances sleep and lose all data on
+   restart/redeploy.
 
 ### P1 - reliability, security and scale
 
@@ -161,7 +174,7 @@ still missing, and what is blocked on accounts, credentials or decisions.
 | Item | Needed |
 | --- | --- |
 | Render | Create the Blueprint (paid Starter + disk) or a free preview web service |
-| Email | Brevo API key + verified sender (free path), or SMTP host/port/mailbox/app password on paid Render |
+| Email | Brevo API key + verified sender (free path) for verified accounts, or SMTP host/port/mailbox/app password on paid Render; not needed for the no-signup guest preview |
 | Gemini | Paid-tier project, API key and budget alert (free key works for a demo only) |
 | Monitoring | Uptime monitor endpoint and alert recipient |
 | Domain | Optional custom domain and DNS access |

@@ -73,6 +73,49 @@ def dev_login_enabled() -> bool:
     return bool(config.DEV_LOGIN) and not config.IS_PRODUCTION
 
 
+DEMO_GUEST_DOMAIN = "demo.solizac.invalid"
+
+
+def demo_access_enabled() -> bool:
+    """Return whether the open, disposable preview demo is enabled.
+
+    It is deliberately limited to the deterministic demo provider. If an
+    operator switches the preview to Gemini or another hosted teacher, guest
+    access closes automatically instead of exposing paid quota anonymously.
+    """
+    return bool(config.DEMO_ACCESS) and config.PROVIDER == "demo"
+
+
+def is_guest_user(user_id: str) -> bool:
+    if not user_id:
+        return False
+    row = db.fetchone(
+        "SELECT 1 FROM user_identities WHERE user_id = ? AND provider = 'demo'",
+        (user_id,),
+    )
+    return bool(row)
+
+
+def create_demo_guest() -> dict[str, Any]:
+    """Create a disposable guest workspace for the preview demo.
+
+    This is not a personal account: there is no real inbox, no email
+    verification and no way to sign back into the same guest workspace from
+    another browser. The random address is under the reserved ``.invalid``
+    domain so it can never collide with or receive mail.
+    """
+    if not demo_access_enabled():
+        raise AuthError("Demo access is not enabled.")
+    handle = "guest-" + secrets.token_hex(6)
+    return upsert_user(
+        "demo",
+        handle,
+        f"{handle}@{DEMO_GUEST_DOMAIN}",
+        "Guest",
+        "",
+    )
+
+
 def rate_limited(key: str, limit: int = 12, window: float = 60.0) -> bool:
     """Small in-process limiter for auth endpoints.
 
@@ -253,7 +296,10 @@ def ensure_user_session(user_id: str, language: str | None = None) -> dict[str, 
         "VALUES (?, ?, ?, ?, ?)",
         (new_id, user_id, now, now, effective),
     )
-    if config.SEED_DEMO:
+    # Real hosted accounts stay clean in production. A preview guest gets the
+    # fictional demo workspace so the full consent walkthrough is testable
+    # without signing up or paying for email delivery.
+    if config.SEED_DEMO or is_guest_user(user_id):
         from . import seed
 
         seed.seed_for_session(new_id)
@@ -424,13 +470,16 @@ def public_user(user: dict[str, Any] | None) -> dict[str, Any] | None:
     if not user:
         return None
     name = str(user.get("name") or "").strip()
+    email = str(user.get("email") or "")
+    guest = email.lower().endswith("@" + DEMO_GUEST_DOMAIN)
     return {
         "id": user.get("id"),
-        "email": user.get("email") or "",
+        "email": "" if guest else email,
         "phone": user.get("phone") or "",
         "name": name,
         "first_name": name.split()[0] if name else "",
         "picture": user.get("picture") or "",
+        "guest": guest,
     }
 
 

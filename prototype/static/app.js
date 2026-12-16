@@ -109,6 +109,9 @@ const nameSubmitBtn = $("#nameSubmitBtn");
 const nameBackBtn = $("#nameBackBtn");
 const googleSignIn = $("#googleSignIn");
 const devSignIn = $("#devSignIn");
+const demoSignIn = $("#demoSignIn");
+const authDivider = $("#authDivider");
+const authDemoNote = $("#authDemoNote");
 const authError = $("#authError");
 const authFine = $("#authFine");
 const micBanner = $("#micBanner");
@@ -183,6 +186,15 @@ const UI_TEXT = {
   "auth.or": { en: "or", fr: "ou" },
   "auth.google": { en: "Continue with Google", fr: "Continuer avec Google" },
   "auth.dev": { en: "Continue locally (dev)", fr: "Continuer en local (dev)" },
+  "auth.demo": { en: "Try the demo — no sign-in", fr: "Essayer la démo — sans connexion" },
+  "auth.demoNote": {
+    en: "Demo workspace with fictional sample data. It is temporary and resets when this preview restarts.",
+    fr: "Espace de démonstration avec des données fictives. Il est temporaire et se réinitialise au redémarrage de l'aperçu.",
+  },
+  "auth.demoOnlySub": {
+    en: "No sign-up needed on this preview. Try the demo below.",
+    fr: "Aucune inscription requise sur cet aperçu. Essayez la démo ci-dessous.",
+  },
   "auth.fine": {
     en: "No password. Your account is created after a verified sign-in, and every chat stays in your own workspace.",
     fr: "Pas de mot de passe. Votre compte est créé après une connexion vérifiée, et chaque conversation reste dans votre espace personnel.",
@@ -1582,6 +1594,11 @@ function authScene(view, data = {}) {
     authSub.textContent = t("auth.emailMissing");
     return;
   }
+  if (view === "demoOnly") {
+    authBubble.textContent = t("auth.welcome");
+    authSub.textContent = t("auth.demoOnlySub");
+    return;
+  }
   if (view === "code") {
     authBubble.textContent = t("auth.checkInbox");
     authSub.textContent = t("auth.codeExpires", {
@@ -1607,11 +1624,18 @@ function authScene(view, data = {}) {
 
 function authStep(step) {
   // One visible panel at a time. "email" may legitimately show no form when
-  // SMTP is missing; renderAuthGate explains that and offers Google/dev.
+  // SMTP is missing; renderAuthGate explains that and offers Google/dev/demo.
   emailForm.hidden = step !== "email" || !state.authStatus?.email_code;
   codeForm.hidden = step !== "code";
   nameForm.hidden = step !== "name";
-  const alternatives = !!(state.authStatus?.google || state.authStatus?.dev_login);
+  const alternatives = !!(
+    state.authStatus?.google ||
+    state.authStatus?.dev_login ||
+    state.authStatus?.demo_access
+  );
+  if (authDivider) {
+    authDivider.hidden = step !== "email" || !state.authStatus?.email_code;
+  }
   authAlt.hidden = step !== "email" || !alternatives;
   clearAuthError();
 }
@@ -1650,11 +1674,14 @@ function renderAuthGate(status) {
   authFine.hidden = false;
   googleSignIn.hidden = !status.google;
   devSignIn.hidden = !status.dev_login;
+  demoSignIn.hidden = !status.demo_access;
+  authDemoNote.hidden = !status.demo_access;
   signOutBtn.hidden = true;
   resetAuthFlow({ focus: false });
 
   const emailReady = !!status.email_code;
-  const anyMethod = emailReady || status.google || status.dev_login;
+  const anyMethod =
+    emailReady || status.google || status.dev_login || status.demo_access;
   authActions.hidden = !anyMethod;
   authFine.hidden = !anyMethod;
 
@@ -1662,7 +1689,7 @@ function renderAuthGate(status) {
     authScene("notReady");
     setAuthErrorText(t("auth.notConfigured"));
   } else if (!emailReady) {
-    authScene("noEmail");
+    authScene(status.demo_access ? "demoOnly" : "noEmail");
   } else {
     authScene("gate", { emailReady });
   }
@@ -1880,6 +1907,25 @@ async function devSignInNow() {
     setAuthErrorText(error.message);
   } finally {
     if (devSignIn) devSignIn.disabled = false;
+  }
+}
+
+async function demoSignInNow() {
+  if (demoSignIn) demoSignIn.disabled = true;
+  try {
+    const response = await fetch("/auth/demo", {
+      method: "POST",
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload.detail || t("auth.signInFailed", { status: response.status }));
+    }
+    window.location.reload();
+  } catch (error) {
+    setAuthErrorText(error.message);
+  } finally {
+    if (demoSignIn) demoSignIn.disabled = false;
   }
 }
 
@@ -2824,6 +2870,7 @@ function bindEvents() {
   sendBtn.addEventListener("click", () => sendMessage(input.value));
   if (signOutBtn) signOutBtn.addEventListener("click", signOut);
   if (devSignIn) devSignIn.addEventListener("click", devSignInNow);
+  if (demoSignIn) demoSignIn.addEventListener("click", demoSignInNow);
   if (emailForm) emailForm.addEventListener("submit", startEmailCode);
   if (codeForm) codeForm.addEventListener("submit", verifyEmailCode);
   if (nameForm) nameForm.addEventListener("submit", registerAccount);

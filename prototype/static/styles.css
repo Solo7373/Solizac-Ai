@@ -1283,6 +1283,26 @@ body:not(.authed) .app-shell { display: none; }
 }
 .auth-dev:hover { color: var(--ink-soft); border-color: var(--muted); }
 
+.auth-demo {
+  min-height: 48px; border-radius: 14px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 14px; font-weight: 650;
+  transition: border-color 0.15s ease, filter 0.15s ease, transform 0.12s ease;
+}
+.auth-demo:hover { border-color: var(--accent); filter: brightness(1.04); }
+.auth-demo:active { transform: translateY(1px); }
+.auth-demo:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2px; }
+.auth-demo:disabled { opacity: 0.55; cursor: default; transform: none; }
+.auth-demo-note {
+  margin: -2px 0 0;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.5;
+  text-align: center;
+}
+
 .auth-error {
   margin: 14px 0 0;
   padding: 9px 11px;
