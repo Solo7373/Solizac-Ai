@@ -34,7 +34,9 @@ run_solizac.cmd
 
 For the **free guest demo** (no email, AI key or payment), run
 `run_solizac_demo.cmd` instead and click **Try the demo — no sign-in** after the
-browser opens.
+browser opens. For **Solizac Teacher** locally, run `run_solizac_teacher.cmd`
+and paste a Gemini API key at the hidden prompt; the key is kept only for that
+window and never written to disk.
 
 Then open <http://127.0.0.1:8765>. It is a browser-based website; the desktop
 view adds a trust sidebar, and smaller screens move that sidebar behind a menu
