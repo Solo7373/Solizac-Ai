@@ -63,8 +63,12 @@ of being guessed.
 From the repository root:
 
 ```text
-run_solizac.cmd
+start_solizac.cmd
 ```
+
+The menu starts the guest demo, a local account, or Solizac Teacher, and can
+open or stop the running server. The older `run_solizac*.cmd` launchers still
+work for direct starts.
 
 Or manually:
 

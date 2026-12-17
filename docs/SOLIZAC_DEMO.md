@@ -21,11 +21,10 @@ front; if the model is unavailable the demo composer takes over.
 
 1. Close memory-heavy apps. The demo needs very little RAM, but a clean laptop
    looks and feels better.
-2. Double-click `run_solizac.cmd` from the repository root. For the no-sign-in
-   guest flow, double-click `run_solizac_demo.cmd` instead and click **Try the
-   demo — no sign-in**. For live hosted teacher replies, double-click
-   `run_solizac_teacher.cmd` and enter a Gemini API key at the hidden prompt.
-   All open <http://127.0.0.1:8765> in the browser. The
+2. Double-click `start_solizac.cmd` from the repository root. Choose **Guest
+   demo** for the no-sign-in flow, **My account** for the local sign-in flow, or
+   **Solizac Teacher** to enter a Gemini API key at the hidden prompt. The menu
+   opens <http://127.0.0.1:8765> in the browser. The
    site is responsive: the same URL
    works in a phone browser and a computer browser (on a phone, use the
    computer's LAN address). There is no phone-frame mockup.
